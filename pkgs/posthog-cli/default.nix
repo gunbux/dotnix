@@ -11,16 +11,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "posthog-cli";
-  version = "0.20.1";
+  version = "0.20.2";
 
   # The crates.io tarball ships Cargo.lock and the prebuilt API CLI bundle
   # (lib/posthog-api-cli.mjs) that the monorepo otherwise generates.
   src = fetchCrate {
     inherit (finalAttrs) pname version;
-    hash = "sha256-FBzKCfazxaZtrrLXtwlWxrCapA1Oy5qLYMWmk+NCFPw=";
+    hash = "sha256-3ookbo6ylhroy9FI42DCCfN2XqPuAMfWtfuiY1TzIQ0=";
   };
 
-  cargoHash = "sha256-jsMdXNcdQ3gD/20gTd7H4XANC0UWN4rwx1fffgl8p/A=";
+  cargoHash = "sha256-lh66YX6W/aBi0tjmwE/8Lx23QE8xoZTeJ635ammd3XM=";
 
   nativeBuildInputs = [makeBinaryWrapper pkg-config];
   buildInputs = [aws-lc zlib zstd];
