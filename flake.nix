@@ -42,9 +42,7 @@
     # Deliberately not following nixpkgs: upstream only builds and caches
     # against its own pin, and codex/crush/t3code are source builds that would
     # otherwise compile locally on every nixpkgs bump.
-    # Hold until Codex drops its 2.1 GiB codex-vendor runtime reference.
-    # This also delays newer Claude Code and ChatGPT releases.
-    llm-agents.url = "github:numtide/llm-agents.nix/0cde3970ab62414aaba209787c74b11b951ec7e8";
+    llm-agents.url = "github:numtide/llm-agents.nix";
     zen-browser.url = "github:0xc000022070/zen-browser-flake";
     minegrub-theme.url = "github:Lxtharia/minegrub-theme";
     minecraft-plymouth-theme.url = "github:nikp123/minecraft-plymouth-theme";
@@ -72,7 +70,7 @@
     # Pinned to a release tag: main can carry failing tests, and every main
     # commit means a full Rust rebuild. Bump the tag for a new release.
     hex = {
-      url = "github:anomalyco/hex/v3.5.0";
+      url = "github:anomalyco/hex/v3.5.2";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };

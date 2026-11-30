@@ -7,13 +7,13 @@
 in
   buildGoModule (finalAttrs: {
     pname = "herald";
-    version = "0.11.0-beta.1";
+    version = "0.12.0-beta.1";
 
     src = fetchFromGitHub {
       owner = "herald-email";
       repo = "herald-mail-app";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-APnoMEeXfJkKPGMBSO1M8fLuK/j+iuylrtyZOmLfrSY=";
+      hash = "sha256-f/WlvXjFbKYAxTvuX9LUAgHAUn36FCSbUqcuJeXhFz8=";
     };
 
     vendorHash = "sha256-1tlfbGCzH/QzpAknxC5wx071kFOAZtR+u4hGCaJWa4g=";
