@@ -70,7 +70,7 @@ in {
   # same whole-directory links under ~/.claude/skills.
   home.file =
     globalSkillFiles
-    // {
+    // lib.optionalAttrs (!pkgs.stdenv.hostPlatform.isDarwin) {
       "${config.home.homeDirectory}/.claude/settings.json".force = true;
     };
 
@@ -123,6 +123,9 @@ in {
     enable = true;
     package = llmAgents.claude-code;
     enableMcpIntegration = true;
+    # Greptile's Cobra router (macOS) writes its env block into settings.json
+    # at start and crash-loops when the file is a read-only store symlink.
+    mutableSettings = pkgs.stdenv.hostPlatform.isDarwin;
     settings.theme = "dark";
     settings.hooks.Stop = [
       {
