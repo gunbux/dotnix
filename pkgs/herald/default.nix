@@ -3,7 +3,7 @@
   buildGoModule,
   fetchFromGitHub,
 }: let
-  commit = "db0506dc930c"; # short=12, matches upstream Makefile's COMMIT format
+  commit = "6b84b0dc2621"; # short=12, matches upstream Makefile's COMMIT format
 in
   buildGoModule (finalAttrs: {
     pname = "herald";
