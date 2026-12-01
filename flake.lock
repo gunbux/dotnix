@@ -599,11 +599,11 @@
     "noctalia-community-plugins": {
       "flake": false,
       "locked": {
-        "lastModified": 1795925881,
-        "narHash": "sha256-AdqXFtFOD2MfSAtqzj8soaqeVyb7lvvpKJw1s/mVJSI=",
+        "lastModified": 1796086867,
+        "narHash": "sha256-33oUSnZSZP/MYHJq/fQeceQTcKHtNSBjctQDkbUNE/E=",
         "owner": "noctalia-dev",
         "repo": "community-plugins",
-        "rev": "506ee45438a4169e7c8881fa61f93d7b7dcdd89d",
+        "rev": "dfdd6ea6c4c3f07c8838e3582477c3001086b234",
         "type": "github"
       },
       "original": {
@@ -615,11 +615,11 @@
     "noctalia-official-plugins": {
       "flake": false,
       "locked": {
-        "lastModified": 1795922529,
-        "narHash": "sha256-fM+2bDECWEDKxoVwK5iKsnCRam3RuCllZNgUMjUYa48=",
+        "lastModified": 1796075282,
+        "narHash": "sha256-UWe2gIh7xhEjvCGRF5072GqhoBopzldcqSzSX1jf1ME=",
         "owner": "noctalia-dev",
         "repo": "official-plugins",
-        "rev": "03ec8f1f6d9573f82205da4093833fb4cba6510e",
+        "rev": "e048f7048f9b3b1a255efc79942b799e375f017a",
         "type": "github"
       },
       "original": {
@@ -786,11 +786,11 @@
         "nixpkgs": "nixpkgs_9"
       },
       "locked": {
-        "lastModified": 1796061361,
-        "narHash": "sha256-XmQRYmCd22MpWiwyFtuuDJuar4nennR0AlRgAdznQgQ=",
+        "lastModified": 1796085992,
+        "narHash": "sha256-Yai06TeJHe8nBSwm0F4UW32ZktY9BWhKFOxOn+6EZQk=",
         "owner": "0xc000022070",
         "repo": "zen-browser-flake",
-        "rev": "c7698fe8722342121891fa6a6ac1353264304075",
+        "rev": "204643278a6873b4ff0cabe29f379b30f44b104c",
         "type": "github"
       },
       "original": {
