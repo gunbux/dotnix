@@ -23,9 +23,9 @@
   extensionsSrc = pkgs.fetchFromGitHub {
     owner = "vicinaehq";
     repo = "extensions";
-    rev = "0e3953058fb787d2a96e5ac0cec462440c07cd07";
+    rev = "85282aa0fee6a3b8563db89f1874833c9e33e231";
     sparseCheckout = map (name: "extensions/${name}") extensionNames;
-    hash = "sha256-JUWHgrgy2IfeNXYbML4nVkxH2O9aJgCt8uT0YW2Y828=";
+    hash = "sha256-h9G/BF+P21sL3ER57UCGrngetTV/VGGSJevfwW++lAI=";
   };
 
   # dbus-next pulls in the optional native usocket module, which fails to

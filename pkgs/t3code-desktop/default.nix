@@ -7,19 +7,19 @@
   upstreamDesktop,
 }: let
   # Keep the release's Electron major and use its latest stable release.
-  electronVersion = "44.11.6";
+  electronVersion = "44.12.0";
   electronPlatforms = {
     x86_64-linux = {
       target = "linux-x64";
-      hash = "sha256-CFLuNEOKH5WQ4c2WQdzX6BBz9IDrVAux8ZKDiRbl/N4=";
+      hash = "sha256-fOG6kAJzWrY7DelMF2omnDqVuX5Raeak0YZ/IQWsIaM=";
     };
     aarch64-linux = {
       target = "linux-arm64";
-      hash = "sha256-j91kEMHMZlDKoAfBed+3uJXhLmPrUEk/T1pivH1xvis=";
+      hash = "sha256-xLGjsAGB2ieWOHPLdd8vt6Rmg7GeMar7FzdGLqWtHYE=";
     };
     aarch64-darwin = {
       target = "darwin-arm64";
-      hash = "sha256-+SxlUG1pdofZWN7VwQSScrZk4DLrWOOx84TM4+PtvBw=";
+      hash = "sha256-B8lKhxqCCoSagNNG0njq0Dnz2IJLoxND3v6ccvscfxc=";
     };
   };
   electronPlatform = electronPlatforms.${stdenv.hostPlatform.system};

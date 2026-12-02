@@ -3,17 +3,17 @@
   buildGoModule,
   fetchFromGitHub,
 }: let
-  commit = "6b84b0dc2621"; # short=12, matches upstream Makefile's COMMIT format
+  commit = "e290e671231a"; # short=12, matches upstream Makefile's COMMIT format
 in
   buildGoModule (finalAttrs: {
     pname = "herald";
-    version = "0.12.0-beta.1";
+    version = "0.13.0-beta.1";
 
     src = fetchFromGitHub {
       owner = "herald-email";
       repo = "herald-mail-app";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-f/WlvXjFbKYAxTvuX9LUAgHAUn36FCSbUqcuJeXhFz8=";
+      hash = "sha256-0upNVOVTGHYFk1alVKco2AgYQH3oCu9U/WMr8WQWZCY=";
     };
 
     vendorHash = "sha256-1tlfbGCzH/QzpAknxC5wx071kFOAZtR+u4hGCaJWa4g=";
