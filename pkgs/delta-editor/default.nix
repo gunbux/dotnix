@@ -50,6 +50,7 @@ in
       # Drop the bundled libraries in favour of the nixpkgs ones
       mkdir -p $out/libexec/delta/bin $out/bin
       install -Dm755 bin/delta $out/libexec/delta/bin/delta
+      install -Dm755 bin/delta-app $out/libexec/delta/bin/delta-app
       # Named delta-editor so it doesn't collide with git-delta's `delta`
       ln -s $out/libexec/delta/bin/delta $out/bin/delta-editor
 
@@ -58,6 +59,14 @@ in
         --replace-fail "Exec=delta " "Exec=$out/bin/delta-editor "
 
       runHook postInstall
+    '';
+
+    doInstallCheck = true;
+    installCheckPhase = ''
+      runHook preInstallCheck
+      $out/bin/delta-editor --version | grep -F "${version}"
+      $out/libexec/delta/bin/delta-app --version | grep -F "${version}"
+      runHook postInstallCheck
     '';
 
     meta = {
