@@ -11,25 +11,25 @@
 # bump the version and hashes here instead.
 let
   pname = "capy-desktop";
-  version = "0.10.0";
+  version = "0.11.0";
   base = "https://downloads.capy.ai/stable";
   # sha512 values from latest-mac.yml, latest-linux.yml and latest-linux-arm64.yml.
   sources = {
     aarch64-darwin = {
       url = "${base}/Capy-${version}-arm64.zip";
-      hash = "sha512-dcdkti3qHDzJG/6fqYUXTYc0SM7h2xxWEDIrjA4JiQat8K++Oyp9FZwuP7YsGg7jq0ZqZbC0K452cToq2G7YvQ==";
+      hash = "sha512-WCh/FN4qLlG6k3X3ao6IUo3/E2xiMr1cY8q52G29nuiwDAa+hrH9Renj1qiFyvL3fOpErwrxhyFyPIcE57ucKw==";
     };
     x86_64-darwin = {
       url = "${base}/Capy-${version}-x64.zip";
-      hash = "sha512-0QMcPBReleWcT/2wUeBCF3YdyTqHUpMhQv/92Y0bnKhcErdRt4SfwChRelR9xIcdUTg+cEZFtm3itzWRnjWkfQ==";
+      hash = "sha512-sRhXKbu2Yu8+ZoKitQRmSrkviZLUUWobM085n0TBKiyyo9c5Zn1Pami4QUT/3UdbPhQ3EiltY8O1c2UGZOeikg==";
     };
     x86_64-linux = {
       url = "${base}/capy-${version}-x86_64.AppImage";
-      hash = "sha512-EBwfVB3xY6VsClqrhCCbPHFP6/dAQo/+QRtPhrigyeo4rB2Vod2sXI7qCLgcYRxS2RZPkEdh66eXfj6JmC8xRA==";
+      hash = "sha512-3e2ILX8D+ZPTyVuaQhZNFxkpMK50bI/BUCeFZ37bSweAaJ47KS7nhBdlZcwLvHGhLgBWNEjdDJdNOYhT0pbTtg==";
     };
     aarch64-linux = {
       url = "${base}/capy-${version}-arm64.AppImage";
-      hash = "sha512-tsnSkFH/oWY/k6N1JdjESMBVyeYcoDt+q6beI97mpMwYroJzl2rc/QsmLlt+pocWg/X8fZjBDSWGd89HTxiAKQ==";
+      hash = "sha512-vOxx877itQgDR6LL01Hh2lejRNwmTRirO6kNffq1DrgSUbd8PYM6VyaDIFp6MSkhIo1vOayQL7NYi23vg6gGbg==";
     };
   };
   system = stdenvNoCC.hostPlatform.system;

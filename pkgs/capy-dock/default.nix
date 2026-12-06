@@ -9,24 +9,24 @@
 # patchelf, no strip, no shebang patching. On NixOS the glibc binary and its
 # native addons load through nix-ld.
 let
-  version = "0.9.2";
+  version = "0.11.0";
   # From https://downloads.capy.ai/stable/dock/<version>/SHA256SUMS.
   targets = {
     aarch64-darwin = {
       target = "darwin-arm64";
-      hash = "sha256-6rQjB4bVLWNwXd3SZwQTASNkuzKVxq4eMt4dVJ/R/Fo=";
+      hash = "sha256-fyRrqWIQv2sGGtLrXYtuo0dIUgfaRyqNlK7e/XlKN6U=";
     };
     x86_64-darwin = {
       target = "darwin-x64";
-      hash = "sha256-37Kmrauc9RnjhW06dNw9MWOFVSxR9mTySghouhKuDCI=";
+      hash = "sha256-2sEfGfb9Asn2YWsmN+qkd5TCWdMiC/MEbYQZRjq39Ps=";
     };
     aarch64-linux = {
       target = "linux-arm64";
-      hash = "sha256-111kqYShitcnenHfp0XR8mD9Tlhiu2CY/qNkRqa7hzg=";
+      hash = "sha256-8TAeHDnrk1KLzgI8bnkdJOVv58Ae0wSGTJM0rByDnI8=";
     };
     x86_64-linux = {
       target = "linux-x64";
-      hash = "sha256-uYRWE7o3xQiJX+9MVsaXXH04qZzH4g2nFg87QSj7v2s=";
+      hash = "sha256-Ky1MDerFjsdTA3PA5X9bDy1Y0Vfvs3J5hUIL2xZKI44=";
     };
   };
   platform =
