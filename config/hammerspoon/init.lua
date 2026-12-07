@@ -69,7 +69,57 @@ for key, direction in pairs({ left = "left", down = "down", up = "up", right = "
   hs.hotkey.bind({ "alt" }, key, guarded_actions["focus_" .. direction])
   hs.hotkey.bind({ "alt", "ctrl" }, key, guarded_actions["swap_" .. direction])
 end
-hs.hotkey.bind({ "alt" }, "return", function() hs.application.launchOrFocus("Ghostty") end)
+-- Cycle through monitors in System Settings order. PaperWM's own move_window_l/r
+-- need horizontally adjacent displays, but the README recommends stacking them.
+local function adjacent_screen(screen, offset)
+  return offset > 0 and screen:next() or screen:previous()
+end
+
+local function focus_screen(offset)
+  local focused = hs.window.focusedWindow()
+  local current = focused and focused:screen() or hs.mouse.getCurrentScreen()
+  local target = adjacent_screen(current, offset)
+  if target == current then return end
+  -- orderedWindows is front-to-back, so this is the most recent window there.
+  for _, win in ipairs(hs.window.orderedWindows()) do
+    if win:screen() == target and win:isStandard() and win:isVisible() then
+      win:focus()
+      return
+    end
+  end
+  -- Empty monitor: move the pointer there so the next click or launch lands on it.
+  hs.mouse.absolutePosition(target:frame().center)
+end
+
+local function move_window_to_screen(offset)
+  local win = hs.window.focusedWindow()
+  if not running or not win then return end
+  local old_screen = win:screen()
+  local target = adjacent_screen(old_screen, offset)
+  if target == old_screen then return end
+  -- Float the window while it moves so PaperWM retiles the old Space, then tile it
+  -- into the target monitor's active Space, the same way PaperWM moves windows.
+  local was_tiled = not PaperWM.floating.isFloating(win)
+  if was_tiled then PaperWM.floating.toggleFloating(win) end
+  win:moveToScreen(target, false, true, 0)
+  if not was_tiled then return end
+  local started = hs.timer.secondsSinceEpoch()
+  hs.timer.waitUntil(function()
+    return win:screen() ~= old_screen or hs.timer.secondsSinceEpoch() - started > 1
+  end, function()
+    PaperWM.floating.toggleFloating(win)
+    win:focus()
+  end, 0.05)
+end
+
+hs.hotkey.bind({ "alt" }, ",", function() focus_screen(-1) end)
+hs.hotkey.bind({ "alt" }, ".", function() focus_screen(1) end)
+hs.hotkey.bind({ "alt", "ctrl" }, ",", function() move_window_to_screen(-1) end)
+hs.hotkey.bind({ "alt", "ctrl" }, ".", function() move_window_to_screen(1) end)
+
+-- Rex is the main terminal (modules/darwin/rex.nix); by bundle ID because
+-- Home Manager links the app outside /Applications.
+hs.hotkey.bind({ "alt" }, "return", function() hs.application.launchOrFocusByBundleID("com.superlogical.rex") end)
 hs.hotkey.bind({ "alt" }, "b", function() hs.application.launchOrFocus("Zen") end)
 
 local function toggle_paperwm()

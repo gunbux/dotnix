@@ -118,7 +118,8 @@ in {
         eval "$(/etc/profiles/per-user/chun/bin/starship init zsh)"
       fi
 
-      if [[ -z "$TMUX" && -t 0 && -t 1 ]]; then tmux; fi
+      # Skip tmux inside Rex (it keeps sessions itself) and T3 Code panes.
+      if [[ -z "$TMUX" && -z "$REX_BLOCK" && "$TERM_PROGRAM" != t3code && -t 0 && -t 1 ]]; then tmux; fi
 
       # cd into the repo/worktree lazygit was in when it quit
       lg() {

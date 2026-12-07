@@ -65,6 +65,12 @@
       flake = false;
     };
     torlink.url = "github:baairon/torlink";
+    # Superlogical Rex CLI and Home Manager module (prebuilt, stable channel).
+    # flake.lock records the immutable release URL; `nix flake update rex` moves it.
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Local voice dictation; upstream asks to follow nixpkgs so Vulkan finds
     # drivers built against the same glibc.
     # Pinned to a release tag: main can carry failing tests, and every main
@@ -151,6 +157,8 @@
         ## Capy Dock release binary, kept unmodified (modules/home/capy.nix)
         capy-dock = prev.callPackage ./pkgs/capy-dock/default.nix {};
         capy-desktop = prev.callPackage ./pkgs/capy-desktop/default.nix {};
+        ## Superlogical Rex Mac app, signed DMG kept unmodified (modules/darwin/rex.nix)
+        rex-app = prev.callPackage ./pkgs/rex-app/default.nix {};
         ## Garmin Connect MCP server (not in nixpkgs)
         garmin-mcp = prev.callPackage ./pkgs/garmin-mcp/default.nix {};
       };

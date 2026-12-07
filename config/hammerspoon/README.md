@@ -54,6 +54,8 @@ Native macOS Spaces gestures remain available.
 | Option + Tab | Return to recent Space |
 | Option + 1–9 | Select native Space |
 | Option + Control + 1–9 | Send window to native Space |
+| Option + Comma / Period | Focus previous/next monitor |
+| Option + Control + Comma / Period | Move window to previous/next monitor |
 | Option + R | Cycle width |
 | Option + Equal / Minus | Increase width / reverse width cycle |
 | Option + Shift + R | Cycle stacked window height |
@@ -64,7 +66,7 @@ Native macOS Spaces gestures remain available.
 | Option + W | Toggle tabbed stack |
 | Option + Shift + T | Refresh windows |
 | Option + Shift + Escape | Pause/resume PaperWM; pausing brings windows into bounds |
-| Option + Return | Open Ghostty |
+| Option + Return | Open Rex |
 | Option + B | Open Zen |
 
 Create additional desktops in Mission Control first; PaperWM uses existing native

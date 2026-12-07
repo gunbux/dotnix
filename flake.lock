@@ -658,6 +658,23 @@
         "url": "ssh://git@github.com/gunbux/prview"
       }
     },
+    "rex": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796314905,
+        "narHash": "sha256-XsMHbwTwIsvGv53ffvOh1uXjt6u3FiDJWQxrCCQEXO0=",
+        "type": "tarball",
+        "url": "https://pkgs.superlogical.com/rex/nix/stable/1.0.1.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://pkgs.superlogical.com/rex/nix/stable.tar.gz"
+      }
+    },
     "root": {
       "inputs": {
         "chaotic": "chaotic",
@@ -680,6 +697,7 @@
         "noctalia-official-plugins": "noctalia-official-plugins",
         "paperwm": "paperwm",
         "prview": "prview",
+        "rex": "rex",
         "sops-nix": "sops-nix",
         "torlink": "torlink",
         "zen-browser": "zen-browser"

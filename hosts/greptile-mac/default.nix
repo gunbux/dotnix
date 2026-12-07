@@ -4,6 +4,7 @@
     ../../modules/darwin/base.nix
     ../../modules/darwin/cobra-router.nix
     ../../modules/darwin/remote-mode.nix
+    ../../modules/darwin/rex.nix
   ];
 
   nixpkgs.hostPlatform = "aarch64-darwin";
