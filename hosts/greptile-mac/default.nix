@@ -2,6 +2,7 @@
 {...}: {
   imports = [
     ../../modules/darwin/base.nix
+    ../../modules/darwin/cobra-router.nix
     ../../modules/darwin/remote-mode.nix
   ];
 
