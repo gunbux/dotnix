@@ -55,8 +55,8 @@ sessions() {
 
 prs() {
   local q='.[] | {repo: .repository.nameWithOwner, number, title, url, isDraft, updatedAt}'
-  jq -n --argjson authored "$(gh search prs --author=@me --state=open --json repository,number,title,url,isDraft,updatedAt --jq "[$q]" 2>/dev/null || echo null)" \
-    --argjson review "$(gh search prs --review-requested=@me --state=open --json repository,number,title,url,isDraft,updatedAt --jq "[$q]" 2>/dev/null || echo null)" \
+  jq -n --argjson authored "$(gh search prs --author=@me --state=open --limit 1000 --json repository,number,title,url,isDraft,updatedAt --jq "[$q]" 2>/dev/null || echo null)" \
+    --argjson review "$(gh search prs --review-requested=@me --state=open --limit 1000 --json repository,number,title,url,isDraft,updatedAt --jq "[$q]" 2>/dev/null || echo null)" \
     '{authored: $authored, review_requested: $review}'
 }
 
