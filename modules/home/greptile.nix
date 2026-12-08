@@ -122,6 +122,8 @@ in {
     greptilia-docs
   ];
 
+  programs.git.settings.user.email = "chunyu@greptile.com";
+
   # ~/.aws/config is left unmanaged so `aws configure sso` can write profiles
   programs.awscli.enable = true;
   home.sessionVariables.AWS_PAGER = "";
