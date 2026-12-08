@@ -236,6 +236,7 @@
         ./hosts/fw12/default.nix
         homeManagerDefaults
         ./modules/cosmic.nix
+        ./modules/rex.nix
         ./modules/browser-runtime.nix
         ./modules/niri.nix
         ./modules/sops.nix

@@ -28,6 +28,11 @@
     wifi.powersave = true;
   };
 
+  # Lets the Mac mini log in without a prompt, which `rex -S ssh://chun@fw12` needs.
+  users.users.chun.openssh.authorizedKeys.keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAGRlwZp5DRCAa1oy9TxBvaBjLJoLnZo+UuYyTPwESn9 chunyu@Chuns-Mac-Mini"
+  ];
+
   # Keep the RTC in UTC. No Windows on this machine, and a local-time RTC is
   # never updated by timesyncd, so it drifts by whole time-zone offsets when
   # tzupdate changes zones while traveling.
