@@ -15,8 +15,11 @@ wizards() {
     done_file="$state_dir/$name.done"
     done_count=0
     [[ -f "$done_file" ]] && done_count="$(grep -c . "$done_file" || true)"
-    next="$(grep -E '^[[:space:]]*run_stage "' "$f" | grep -oE 'run_stage "[^"]+"' | sed 's/run_stage "//;s/"$//' |
-      { if [[ -f "$done_file" ]]; then grep -vxF -f "$done_file"; else cat; fi; } | head -1 || true)"
+    # Forward stages follow the last TOTAL_STAGES= line; a --rollback branch sits before it.
+    # Stages run in order, so the next one is the (done + 1)th.
+    next="$(awk '/^[[:space:]]*TOTAL_STAGES=[0-9]+/ { n = 0; delete s; next }
+      /^[[:space:]]*run_stage "/ { sub(/^[^"]*"/, ""); sub(/".*/, ""); s[++n] = $0 }
+      END { if (k + 1 <= n) print s[k + 1] }' k="$done_count" "$f")"
     repo="$(git -C "$(dirname "$f")" rev-parse --show-toplevel 2>/dev/null || true)"
     bad=()
     if [[ -n "$repo" ]]; then
