@@ -1,0 +1,22 @@
+# Mirrors .agents/skills into the owner's personal Capy Drive through a Capy
+# automation ("Sync dotnix skills to personal Drive"). The webhook URL is the
+# CAPY_SKILLS_WEBHOOK repository secret.
+name: Sync Capy skills
+on:
+  push:
+    branches: [main]
+    paths: [".agents/skills/**"]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the Capy automation
+        env:
+          WEBHOOK: ${{ secrets.CAPY_SKILLS_WEBHOOK }}
+          SHA: ${{ github.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          curl -fsS -X POST "$WEBHOOK" -H 'Content-Type: application/json' \
+            -d "{\"sha\":\"$SHA\",\"before\":\"${BEFORE:-}\"}"
