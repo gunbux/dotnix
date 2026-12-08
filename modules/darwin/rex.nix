@@ -2,6 +2,7 @@
 # entry and ssh guard from the upstream flake. The app runs the server, so
 # services.rex stays off (upstream refuses it on macOS).
 {
+  config,
   inputs,
   lib,
   pkgs,
@@ -49,7 +50,7 @@ in {
   # macOS includes ssh_config.d before any Host block, like the Linux packages.
   environment.etc."ssh/ssh_config.d/50-rex.conf".source = "${rex}/share/rex/ssh_config.d/50-rex.conf";
 
-  home-manager.users.chun = {lib, ...}: {
+  home-manager.users.${config.system.primaryUser} = {lib, ...}: {
     imports = [inputs.rex.homeManagerModules.default];
 
     programs.rex = {

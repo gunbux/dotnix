@@ -24,10 +24,12 @@
   programs.home-manager.enable = true;
 
   # Base config for Home Manager
-  home.username = "chun";
-  home.homeDirectory =
+  # The NixOS and nix-darwin modules override these with the system user.
+  home.username = lib.mkDefault "chun";
+  home.homeDirectory = lib.mkDefault (
     if pkgs.stdenv.hostPlatform.isDarwin
     then "/Users/chun"
-    else "/home/chun";
+    else "/home/chun"
+  );
   home.stateVersion = lib.mkForce "23.05";
 }

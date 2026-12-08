@@ -24,7 +24,7 @@ The NixOS configurations are:
 - `fw12`
 - `wsl`
 
-The nix-darwin configuration is `greptile-mac` (work MacBook, `aarch64-darwin`).
+The nix-darwin configurations are `greptile-mac` (work MacBook) and `mac-mini`, both `aarch64-darwin`. They share `modules/darwin/workstation.nix`. Each host sets only its hostname and user.
 
 The standalone Home Manager configuration is `non-nixos`.
 
@@ -45,11 +45,11 @@ nix eval --no-write-lock-file \
   .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath
 ```
 
-Evaluate the nix-darwin configuration with:
+Evaluate each nix-darwin configuration (`greptile-mac`, `mac-mini`) with:
 
 ```bash
 nix eval --no-write-lock-file \
-  .#darwinConfigurations.greptile-mac.system.drvPath
+  .#darwinConfigurations.<host>.system.drvPath
 ```
 
 Shared modules under `modules/home/` are also used on macOS; guard Linux-only

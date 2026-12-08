@@ -268,21 +268,19 @@
         }
       ];
     };
-    ## Configs for the work MacBook (Apple Silicon)
-    greptileMacConfig = inputs.nix-darwin.lib.darwinSystem {
-      specialArgs = {
-        inherit inputs;
+    ## nix-darwin configs. Every Mac shares modules/darwin/workstation.nix.
+    mkDarwin = host:
+      inputs.nix-darwin.lib.darwinSystem {
+        specialArgs = {
+          inherit inputs;
+        };
+        modules = [
+          inputs.home-manager.darwinModules.home-manager
+          ./hosts/${host}/default.nix
+          homeManagerDefaults
+          {nixpkgs.overlays = [overlays.custom-packages];}
+        ];
       };
-      modules = [
-        inputs.home-manager.darwinModules.home-manager
-        ./hosts/greptile-mac/default.nix
-        homeManagerDefaults
-        {
-          nixpkgs.overlays = [overlays.custom-packages];
-          home-manager.users.chun.imports = [./hosts/greptile-mac/home.nix];
-        }
-      ];
-    };
 
     ## Shared package set for devshells.
     shellPkgs = import inputs.nixpkgs {
@@ -310,9 +308,10 @@
       "wsl" = wsl;
     };
 
-    ## Build with `nh darwin switch . -H greptile-mac`.
+    ## Build with `nh darwin switch . -H <host>`.
     darwinConfigurations = {
-      "greptile-mac" = greptileMacConfig;
+      "greptile-mac" = mkDarwin "greptile-mac"; # Work MacBook
+      "mac-mini" = mkDarwin "mac-mini";
     };
 
     homeConfigurations = {
