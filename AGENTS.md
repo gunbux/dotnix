@@ -90,6 +90,14 @@ When an application needs a secret, expose it through `sops.secrets` or render i
 
 Do not decrypt `secrets/secrets.yaml` merely to inspect or validate unrelated changes.
 
+## Commits and switching
+
+This is a personal repository. Don't open pull requests. Commit in your own worktree and push straight to `origin/main`, committing only your own files. Build before you push. On the Macs the switch stops at sudo, so give the user one switch command per Mac with full paths and say what it changes:
+
+```bash
+git -C /Users/chunyu/repo/dotnix pull --ff-only && nh darwin switch /Users/chunyu/repo/dotnix -H mac-mini
+```
+
 ## Working tree
 
 The working tree may contain unrelated user changes. Inspect the diff before editing, preserve unrelated modifications, and keep formatting scoped to files involved in the task.

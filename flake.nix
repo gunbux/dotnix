@@ -150,8 +150,6 @@
         ## Official headless runtime and rootless watch gateway OCI images.
         t3-headless = final.callPackage ./pkgs/t3-headless/default.nix {};
         t3-watch-gateway = final.callPackage ./pkgs/t3-watch-gateway/default.nix {};
-        ## Append-only sprint log read by the local sprint dashboard
-        sprint = prev.callPackage ./pkgs/sprint/default.nix {};
         ## Greptile CLI (npm package, not in nixpkgs)
         greptile-cli = prev.callPackage ./pkgs/greptile-cli/default.nix {};
         ## Capy Dock release binary, kept unmodified (modules/home/capy.nix)

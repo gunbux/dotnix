@@ -71,6 +71,14 @@
     ln -s ${tfplan-guard-bin}/bin/tfplan-guard $out/bin/tfplan-guard
   '';
 
+  # `ops-status` prints the Mac-local half of a Captain overview as JSON:
+  # wizard stage progress, login sessions with renew commands, and open PRs.
+  ops-status = pkgs.writeShellApplication {
+    name = "ops-status";
+    runtimeInputs = with pkgs; [coreutils findutils gnugrep gnused git gh jq];
+    text = builtins.readFile ../../config/ops-status/ops-status.sh;
+  };
+
   # `greptilia-docs <worktree>` switches what the docs agent below serves.
   greptilia-docs = pkgs.writeShellApplication {
     name = "greptilia-docs";
@@ -91,6 +99,7 @@ in {
     posthog-cli # Product analytics; custom package in pkgs/
     datadog-pup # `pup`: Datadog traces, metrics, monitors
     tfplan-summary # What a Terraform plan changes, in words
+    ops-status # Wizards, logins and PRs for a Captain overview
     tfplan-guard # Stops a wizard's apply when the plan differs from the reviewed plan
     greptile-cli # `greptile review` of local changes; custom package in pkgs/
     # The pre-commit hook lints staged .github/workflows changes with these

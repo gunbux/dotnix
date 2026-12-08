@@ -16,7 +16,6 @@
 
     ../home/darwin.nix
     ../home/greptile.nix
-    ../home/sprint.nix
   ];
 
   homebrew.taps = ["anomalyco/tap"]; # Hex
