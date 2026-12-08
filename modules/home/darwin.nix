@@ -16,7 +16,11 @@
 
   # The Darwin package wraps wg-quick with wireguard-go on PATH.
   # Keep VPN configs containing private keys outside the Nix store.
-  home.packages = [pkgs.wireguard-tools];
+  # Tailscale.app (from MDM) keeps its CLI inside the bundle; put it on PATH.
+  home.packages = [
+    pkgs.wireguard-tools
+    (pkgs.writeShellScriptBin "tailscale" ''exec /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"'')
+  ];
 
   # Ghostty Config
   home.file.".config/ghostty" = {
