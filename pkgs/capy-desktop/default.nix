@@ -11,29 +11,37 @@
 # bump the version and hashes here instead.
 let
   pname = "capy-desktop";
-  version = "0.11.0";
   base = "https://downloads.capy.ai/stable";
-  # sha512 values from latest-mac.yml, latest-linux.yml and latest-linux-arm64.yml.
+  # Versions and sha512 values from latest-mac.yml, latest-linux.yml and
+  # latest-linux-arm64.yml. Capy can publish Linux and macOS on different days.
+  macVersion = "0.11.0";
+  linuxVersion = "0.11.1";
   sources = {
-    aarch64-darwin = {
+    aarch64-darwin = rec {
+      version = macVersion;
       url = "${base}/Capy-${version}-arm64.zip";
       hash = "sha512-WCh/FN4qLlG6k3X3ao6IUo3/E2xiMr1cY8q52G29nuiwDAa+hrH9Renj1qiFyvL3fOpErwrxhyFyPIcE57ucKw==";
     };
-    x86_64-darwin = {
+    x86_64-darwin = rec {
+      version = macVersion;
       url = "${base}/Capy-${version}-x64.zip";
       hash = "sha512-sRhXKbu2Yu8+ZoKitQRmSrkviZLUUWobM085n0TBKiyyo9c5Zn1Pami4QUT/3UdbPhQ3EiltY8O1c2UGZOeikg==";
     };
-    x86_64-linux = {
+    x86_64-linux = rec {
+      version = linuxVersion;
       url = "${base}/capy-${version}-x86_64.AppImage";
-      hash = "sha512-3e2ILX8D+ZPTyVuaQhZNFxkpMK50bI/BUCeFZ37bSweAaJ47KS7nhBdlZcwLvHGhLgBWNEjdDJdNOYhT0pbTtg==";
+      hash = "sha512-LQBwoRpZTH5fa1bdeWVTIwK5Ix9+GlsAd23l+TsU0SW2hKTWmD31Do/3dRY7hvEoIHx2Iw+5TU/vBLBIfms3Vg==";
     };
-    aarch64-linux = {
+    aarch64-linux = rec {
+      version = linuxVersion;
       url = "${base}/capy-${version}-arm64.AppImage";
-      hash = "sha512-vOxx877itQgDR6LL01Hh2lejRNwmTRirO6kNffq1DrgSUbd8PYM6VyaDIFp6MSkhIo1vOayQL7NYi23vg6gGbg==";
+      hash = "sha512-QhVdgXVdny5TX8I8zFk5t4iqjHe9xDL8wkixEMUgSJBDQcqv/fXlSbVhRpsapkF1EOEiiaUWSNKcw+ryLyCjjQ==";
     };
   };
   system = stdenvNoCC.hostPlatform.system;
-  src = fetchurl (sources.${system} or (throw "capy-desktop: unsupported system ${system}"));
+  source = sources.${system} or (throw "capy-desktop: unsupported system ${system}");
+  inherit (source) version;
+  src = fetchurl {inherit (source) url hash;};
 
   meta = {
     description = "Capy desktop app: runs Capy cloud-agent threads on this machine";
