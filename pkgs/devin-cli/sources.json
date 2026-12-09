@@ -1,17 +1,17 @@
 {
-  "version": "3000.16.16",
+  "version": "3000.17.16",
   "platforms": {
     "x86_64-linux": {
-      "url": "https://static.devin.ai/cli/3000.16.16/devin-3000.16.16-x86_64-unknown-linux.tar.gz",
-      "hash": "sha256-HLnxOVyqG0MBVP2MlCDR8XTVtqT6IR9HKkv+lXvITEU="
+      "url": "https://static.devin.ai/cli/3000.17.16/devin-3000.17.16-x86_64-unknown-linux.tar.gz",
+      "hash": "sha256-XLoMLYBJSe+GT8aTPv1h/d/QtBP7xNZujJqWaJX2ufE="
     },
     "aarch64-linux": {
-      "url": "https://static.devin.ai/cli/3000.16.16/devin-3000.16.16-aarch64-unknown-linux.tar.gz",
-      "hash": "sha256-v+yIvU1j/JFTG1bxhWfQe/ZVPldoWyTuJqSEV+AECTk="
+      "url": "https://static.devin.ai/cli/3000.17.16/devin-3000.17.16-aarch64-unknown-linux.tar.gz",
+      "hash": "sha256-HnnKXz7LfRIscB0m1d/WH6Q9HV6DHoPGcmxeKg+ZfN4="
     },
     "aarch64-darwin": {
-      "url": "https://static.devin.ai/cli/3000.16.16/devin-3000.16.16-aarch64-apple-darwin.tar.gz",
-      "hash": "sha256-Z9BW06Sd5hS2M2RlHAaJ7XQPcOx6UUzIH7oIIfSeiHU="
+      "url": "https://static.devin.ai/cli/3000.17.16/devin-3000.17.16-aarch64-apple-darwin.tar.gz",
+      "hash": "sha256-CrqJJBNqXH7V64i36olh4QQzBhpOi0qmv4z526LKpU8="
     }
   }
 }
