@@ -45,11 +45,11 @@ This procedure reads the current state of one Captain's work. It shows an action
    cd RUN && node SKILL/render.mjs ledger.json brief.json . && node SKILL/verify.mjs ledger.json brief.json overview.html
    ```
 
-   If a check fails, correct `brief.json` and run this step again. A `HELD` line is not a failure. It means that a live gate failed, and the page shows "Hold" on that step.
+   If a check fails, correct `brief.json` and run this step again. A `HELD` line is not a failure. It means that a live gate failed, and the Do now table shows "Held, do not act yet" on that step.
 
 4. **Read `RUN/overview.html`.**
 
-5. **Call `show_visual`** with the full text of `overview.html`.
+5. **Call `show_visual`** with the full text of `overview.html`. Give it a title such as `GREP-109 overview, Dec 8 4:07 PM`. Do not add a title inside the html.
 
 6. **Send the chat text.** Send the text of `RUN/chat.md`. If step 1 asks Chun for a decision, send it as an ask card.
 
@@ -66,7 +66,7 @@ This procedure reads the current state of one Captain's work. It shows an action
      "cites": [{"pr": "owner/repo#123", "line": "<exact line from the PR body>"}]}
   ],
   "hold": {"<key>": "Why this open item has no step."},
-  "notes": {"<key>": "A better reason for an item in Queue or Audit."},
+  "notes": {"<key>": "A better reason for an item in the PRs or Audit tab."},
   "streams": [{"name": "Stream", "line": "Short status.", "stages": ["A", "B", "C"], "at": 1}],
   "next": ["What comes next with no action from Chun. Three lines or fewer."],
   "deliveries": {"delivery:<CODE>:<artifact>": {"title": "Title", "summary": "One line.", "primary": true}}
@@ -80,9 +80,26 @@ Write the brief with these rules:
 - **Every open item has one home.** Each item in the `action` lane goes in the `keys` of a step or in `hold`. The render stops if an item has no home.
 - **Merge steps.** Set `merge: true`, give one PR key and the head from the digest. The render holds the step if CI is red, the head changed, or a gate is unknown.
 - **Wizards.** Put the wizard key in the step. The render prints the Mac name, the stage and the full path. Do not type a path.
-- **Streams.** Give the streams that changed or that have a step. The Briefing tab shows 3. The Queue tab shows the others.
-- **Deliveries.** Mark a crew handoff `primary` when a crew thread sent it to Chun directly and it needs his attention. The Briefing tab shows 3.
+- **Streams.** Give the streams that changed or that have a step. The Streams tab draws one roadmap row for each stream. Keep a stage name short: the row prints all stage names only when they fit.
+- **Next.** A `next` line that names a crew code becomes the Until cell of that thread in the Streams tab. Other lines show under the table.
+- **Deliveries.** Mark a crew handoff `primary` when a crew thread sent it to Chun directly and it needs his attention. Primary handoffs come first in the Crew tab, with the summary.
 - **Links.** Write `{pr:N}` or `{pr:owner/repo#N}` for a PR, and `{t:ISO}` for a time. The render adds the GitHub and Greptile links.
+
+## The visual
+
+`overview.html` is a `show_visual` fragment of about 10 to 20 KB. The render fails above 40 KB. It follows the show-visual contract: only `app-*` components for controls and data, theme colour variables only, and no title, padding, cards or borders.
+
+- `<app-tabs name="view">`: Do now, Streams, PRs, Crew and Audit. Do now is the default.
+- A row of `<app-stat>` tiles above every tab: Your steps, Merge-ready, Crew running, and Read gaps when the read has a gap.
+- **Do now:** the verdict line, the action order table (#, Do, Where), and a step picker. The panel under the picker shows the why, the gate line, the GitHub and Greptile links, and for a wizard the Mac and the full path. A held step shows its hold reason and no merge words.
+- **Streams:** a legend, then an SVG roadmap with one row per stream, then the Runs now table.
+- **PRs:** the effort PRs (4 rows at most), a link list, and an Other repos toggle for open PRs outside the effort.
+- **Crew:** the crew handoffs (a Show acknowledged toggle adds the seen ones), the live crew threads, and the issues.
+- **Audit:** the held and dropped items with reasons, the closed items as counts, the coverage line and the read sources.
+
+Each tab is one `<div data-tab="…">` with its components inside, and an inactive tab's div has `hidden`. A table that a toggle shows sits in a nested `<div data-if="<toggle name>" hidden>`. The stats row is outside every tab. An `app-*` element carries only the attributes that show-visual documents for it, plus id, class, style, slot, hidden and title. The host rejects any other attribute, so never put `data-tab` or `data-if` on a component.
+
+The stats, the verdict and the Do now table are in the markup, so the default tab needs no script. The other tabs are built by one inline script from one data literal, `const D={...}`. Each item in `D` carries its ledger key in `k`. Done and closed items are one prefix tree of keys in `D.done`, shown as one count line in Audit. A `g` on an object is a prefix for the keys of that object and of the objects inside it, so a shared folder or repository is written once. `verify.mjs` reads the keys from `D` and checks that each ledger key is placed exactly once.
 
 ## Acknowledgments
 
@@ -91,3 +108,7 @@ When Chun says "seen", the Captain adds the delivery keys to `~/.capy/drive/<DRI
 ## Tests
 
 Run `node SKILL/tests/mutations.mjs`. To test the live run, give the snapshot and brief: `node SKILL/tests/mutations.mjs RUN/snapshot.json RUN/brief.json`.
+
+The tests cover the step-1 checks, the held merge steps, the read gaps, and the page checks in `verify.mjs`: each key placed once, only allowed tags, only documented attributes on each `app-*` element, one hidden `<div>` panel for each tab, no raw `table`, `button`, `input` or `select`, https links with a Greptile link for each GitHub link, no raw colours, existing paths, and the 40 KB limit.
+
+To see the visual outside the chat, run `node SKILL/preview.mjs RUN/overview.html RUN/shots`. It writes `preview.html` with a stand-in for the `show_visual` frame and components, screenshots every tab at 430 and 760 px in light and dark, and fails on horizontal overflow at 320, 430 and 760 px. The stand-in is close to the frame, but it is not the frame.

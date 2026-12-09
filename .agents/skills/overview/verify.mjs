@@ -3,7 +3,8 @@
 import {readFileSync, existsSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 
-export const LIMITS = {verdict: 60, action: 120, why: 130, briefStreams: 3, briefNext: 3, briefDeliveries: 3};
+export const LIMITS = {verdict: 60, action: 120, why: 130, briefNext: 3, bytes: 40000};
+export const TABS = ['Do now', 'Streams', 'PRs', 'Crew', 'Audit'];
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const plain = s => String(s ?? '').replace(/\{pr:(?:[^}#]+#)?(\d+)\}/g, '#$1').replace(/\{t:[^}]+\}/g, '00:00 PST').replace(/\*\*/g, '');
 const prNumbers = s => [...new Set([...plain(s).matchAll(/#(\d+)\b/g)].map(m => m[1]))];
@@ -63,24 +64,128 @@ export function checkBrief(ledger, brief) {
   return errors;
 }
 
+const dec = s => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+const TAGS = new Set(['div', 'p', 'span', 'b', 'a', 'pre', 'code', 'ul', 'li', 'small', 'script', 'style',
+  'svg', 'g', 'line', 'circle', 'rect', 'path', 'polyline', 'polygon', 'text', 'tspan', 'title']);
+const MERGE_ADVICE = /\bmerge\b(?! state)/i;
+// The show-visual contract: each component's documented attributes, required ones first, plus the global ones.
+export const COMPONENTS = {
+  'app-tabs': [['name', 'options'], ['value']],
+  'app-select': [['name', 'options'], ['label', 'value']],
+  'app-slider': [['name', 'min', 'max'], ['label', 'step', 'value', 'format']],
+  'app-toggle': [['name', 'label'], ['checked']],
+  'app-input': [['name'], ['label', 'type', 'value', 'placeholder']],
+  'app-button': [['name', 'label'], ['variant']],
+  'app-stat': [['label', 'value'], ['delta', 'note']],
+  'app-table': [['columns', 'rows'], []],
+  'app-legend': [['items'], []],
+};
+const GLOBAL_ATTRS = ['id', 'class', 'style', 'slot', 'hidden', 'title'];
+
+// The fragment's data literal: `const D=<JSON>;` on one line of its one script.
+export function parseD(html) {
+  const m = html.match(/<script>\n\{const D=(.*);\n/);
+  if (!m) return null;
+  try { return JSON.parse(m[1]); } catch { return null; }
+}
+
+// Every placed key. Each object in D with `k` places k (a key or a list of keys). A `g` on an object prefixes
+// the keys of that object and of every object nested in it, so a shared folder or repository is written once.
+export function keysOf(d) {
+  const out = [];
+  const walk = (o, p) => {
+    if (Array.isArray(o)) return o.forEach(x => walk(x, p));
+    if (!o || typeof o !== 'object') return;
+    p += o.g ?? '';
+    if ('k' in o) for (const k of [].concat(o.k)) out.push(p + k);
+    for (const [f, v] of Object.entries(o)) if (f !== 'k' && f !== 'g') walk(v, p);
+  };
+  walk(d, '');
+  return out;
+}
+
+const attrJson = (tag, name) => { const m = tag.match(new RegExp(` ${name}='([^']*)'`)); try { return m ? JSON.parse(dec(m[1])) : null; } catch { return null; } };
+
 export function checkPage(html, ledger, report) {
   const errors = [];
-  const dec = s => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
-  const seen = [...html.matchAll(/ data-key="([^"]+)"/g)].map(m => dec(m[1]));
+  const D = parseD(html);
+  if (!D) return ['fragment has no parseable `const D=` data literal'];
+  const counts = keysOf(D).reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map());
   const want = new Set(ledger.sourceKeys);
-  const counts = seen.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map());
   for (const k of want) if (!counts.has(k)) errors.push(`page omits ${k}`);
   for (const [k, n] of counts) { if (!want.has(k)) errors.push(`page shows unknown key ${k}`); else if (n > 1) errors.push(`page shows ${k} ${n} times`); }
-  const byKey = new Map(ledger.rows.map(r => [r.key, r]));
-  for (const m of html.matchAll(/<li class="step" data-key="([^"]+)" data-merge="yes"/g)) {
-    const r = byKey.get(dec(m[1]).split(' ').find(k => k.startsWith('pr:')));
-    if (!r || report?.held?.some(h => h.keys.includes(r.key))) errors.push(`page advises merge for held ${r?.key}`);
+
+  const doTable = html.match(/<app-table id="t-do"[^>]*>/)?.[0] ?? '';
+  const doRows = attrJson(doTable, 'rows') ?? [];
+  const select = html.match(/<app-select name="step"[^>]*>/)?.[0] ?? '';
+  const labels = (attrJson(select, 'options') ?? []).map(o => o.label ?? o);
+  if (select && !(attrJson(select, 'options') ?? []).some(o => (o.value ?? o) === select.match(/ value="([^"]*)"/)?.[1])) errors.push('the step picker value is not one of its options');
+  if (doRows.length !== (D.s ?? []).length) errors.push(`Do now table has ${doRows.length} rows for ${(D.s ?? []).length} steps`);
+  (D.s ?? []).forEach((s, i) => {
+    const heldInReport = report?.held?.some(h => h.step === i + 1);
+    if (s.m && (s.h || heldInReport)) errors.push(`page advises merge for held step ${i + 1}`);
+    if (s.h || heldInReport) {
+      if (MERGE_ADVICE.test(doRows[i]?.[1] ?? '') || MERGE_ADVICE.test(labels[i] ?? '')) errors.push(`held step ${i + 1} still reads as merge advice`);
+      if (!s.h) errors.push(`held step ${i + 1} shows no hold reason`);
+    }
+  });
+
+  const handoffs = (D.dl?.i ?? []).map(d => ({d, artifact: ((D.dl.g ?? '') + d.k).split(':').slice(2).join(':')}));
+  const paths = [...(D.s ?? []).flatMap(s => (s.w ?? []).map(w => w.p)), ...handoffs.flatMap(({d, artifact}) => (d.p ?? [artifact]).map(p => (D.dp ?? '') + p)),
+    ...[...html.replace(/<script>[\s\S]*?<\/script>/g, '').matchAll(/<pre>([^<]+)<\/pre>/g)].map(m => dec(m[1]))];
+  if (process.env.OVERVIEW_SKIP_PATHS !== '1') for (const p of paths) if (!existsSync(p)) errors.push(`path does not exist on this Mac: ${p}`);
+
+  const tags = new Set([...html.matchAll(/<\/?([a-zA-Z][\w-]*)/g)].map(m => m[1].toLowerCase()));
+  for (const t of tags) if (/^(table|button|input|select|textarea)$/.test(t)) errors.push(`fragment uses a raw <${t}>; use the app-* component`);
+  for (const t of tags) if (!TAGS.has(t) && !t.startsWith('app-') && !/^(table|button|input|select|textarea)$/.test(t)) errors.push(`fragment uses <${t}>, which is not an allowed tag`);
+
+  const markup = html.replace(/<script>[\s\S]*?<\/script>/g, '').replace(/<style>[\s\S]*?<\/style>/g, '');
+  for (const m of markup.matchAll(/<(app-[\w-]+)((?:\s+[^\s=>]+(?:=(?:"[^"]*"|'[^']*'|[^\s>"']+))?)*)\s*>/g)) {
+    const spec = COMPONENTS[m[1]];
+    if (!spec) { errors.push(`<${m[1]}> is not a show-visual component`); continue; }
+    const names = [...m[2].matchAll(/\s+([^\s=>]+)(?:=(?:"[^"]*"|'[^']*'|[^\s>"']+))?/g)].map(a => a[1].toLowerCase());
+    for (const a of names) if (!spec[0].includes(a) && !spec[1].includes(a) && !GLOBAL_ATTRS.includes(a)) errors.push(`<${m[1]}> has a ${a} attribute; it takes ${[...spec[0], ...spec[1]].join(', ')}`);
+    for (const a of spec[0]) if (!names.includes(a)) errors.push(`<${m[1]}> has no ${a} attribute, which it requires`);
   }
-  for (const m of html.matchAll(/<pre class="path">([^<]+)<\/pre>/g)) if (process.env.OVERVIEW_SKIP_PATHS !== '1' && !existsSync(dec(m[1]))) errors.push(`path block does not exist on this Mac: ${dec(m[1])}`);
-  if (/<(?:button|input|select|textarea|table|iframe|img|link)\b/i.test(html)) errors.push('fragment uses a forbidden element');
-  if (/<a href="(?!https:\/\/)/i.test(html)) errors.push('fragment has a non-https link');
-  if (/#[0-9a-f]{6}\b|(?:rgb|hsl|oklch)\(/i.test(html.split('</style>')[0])) errors.push('fragment CSS uses a raw colour; use theme variables');
+
+  const tabs = markup.match(/<app-tabs name="view"[^>]*>/)?.[0];
+  const options = tabs ? attrJson(tabs, 'options') ?? [] : [];
+  const value = tabs?.match(/ value="([^"]*)"/)?.[1];
+  if (!tabs || !options.length) errors.push('fragment has no app-tabs view switch');
+  else if (!options.includes(value)) errors.push(`app-tabs value ${value} is not one of its options`);
+  const panels = [...markup.matchAll(/<([a-z][\w-]*)\b[^>]* data-tab="([^"]*)"[^>]*>/g)];
+  for (const [tag, t, name] of panels) {
+    if (t !== 'div') errors.push(`panel ${name} is a <${t}>; a panel is one <div data-tab>`);
+    if (!options.includes(name)) errors.push(`panel ${name} is not an app-tabs option`);
+  }
+  for (const o of options) {
+    const mine = panels.filter(p => p[2] === o).map(p => p[0]);
+    if (!mine.length) errors.push(`app-tabs option ${o} has no panel`);
+    else if (mine.length > 1) errors.push(`app-tabs option ${o} has ${mine.length} panels; wrap them in one <div data-tab>`);
+    else if (o !== value && !/ hidden[ >]/.test(mine[0])) errors.push(`panel ${o} is not hidden by default`);
+    else if (o === value && / hidden[ >]/.test(mine[0])) errors.push(`default panel ${o} is hidden`);
+  }
+  const toggles = [...markup.matchAll(/<app-toggle name="([^"]+)"/g)].map(m => m[1]);
+  for (const m of markup.matchAll(/<([a-z][\w-]*)\b[^>]* data-if="([^"]*)"[^>]*>/g)) {
+    if (m[1] !== 'div') errors.push(`data-if ${m[2]} is on a <${m[1]}>; put it on a <div>`);
+    if (!toggles.includes(m[2])) errors.push(`data-if ${m[2]} names no app-toggle`);
+    if (!/ hidden[ >]/.test(m[0])) errors.push(`data-if ${m[2]} is not hidden by default`);
+  }
+
+  if (/<a href="(?!https:\/\/)/i.test(html) || /href='(?!https:\/\/)/i.test(html)) errors.push('fragment has a non-https link');
+  const gh = (html.match(/https:\/\/github\.com\//g) ?? []).length, gt = (html.match(/https:\/\/app\.greptile\.com\//g) ?? []).length;
+  if (gh !== gt) errors.push(`fragment builds ${gh} GitHub links and ${gt} Greptile links`);
   for (const m of html.matchAll(/<a href="https:\/\/github\.com\/([^"]+)\/pull\/(\d+)">GitHub<\/a>/g)) if (!html.includes(`https://app.greptile.com/${m[1]}/pull/${m[2]}`)) errors.push(`#${m[2]} has a GitHub link and no Greptile link`);
+  for (const i of [...(D.s ?? []).flatMap(s => s.i ?? []), ...(D.pr ?? []).map(p => p.i ?? p.k?.slice(3)), ...keysOf(D.x ?? []).filter(k => k.startsWith('pr:')).map(k => k.slice(3))]) if (!/^[\w.-]+\/[\w.-]+#\d+$/.test(i)) errors.push(`PR link id ${i} is not owner/repo#N`);
+
+  const style = (html.match(/<style>[\s\S]*?<\/style>/g) ?? []).join('');
+  const script = (html.match(/<script>[\s\S]*?<\/script>/g) ?? []).join('').replace(/\{const D=.*;\n/, '');
+  const code = style + script + [...html.matchAll(/ (?:fill|stroke|color|style)="([^"]*)"/g)].map(m => m[1]).join(';');
+  if (/#[0-9a-f]{3,8}\b(?![\w-])/i.test(style) || /(?:fill|stroke|color)\s*[:=]\s*["']?#/i.test(code) || /\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(/i.test(code)
+    || /(?:color|fill|stroke|background)[^;{}]*?[:=]\s*["']?(?:white|black|red|green|blue|gray|grey|orange|yellow|purple|pink)\b/i.test(code)) errors.push('fragment uses a raw colour; use theme variables');
+
+  const bytes = Buffer.byteLength(html);
+  if (bytes > LIMITS.bytes) errors.push(`fragment is ${bytes} bytes, over the ${LIMITS.bytes}-byte limit`);
   return errors;
 }
 
@@ -91,5 +196,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const errors = [...checkBrief(ledger, brief), ...checkPage(readFileSync(hp, 'utf8'), ledger, report)];
   for (const h of report?.held ?? []) console.log(`HELD step ${h.step}: ${h.reason}`);
   if (errors.length) { for (const e of errors) console.log('FAIL ' + e); process.exit(1); }
-  console.log(`PASS ${ledger.sourceKeys.length} keys, each shown once; step 1 bound to ${ledger.newest_captain?.event_id}; ${report?.held?.length ?? 0} held steps; ${ledger.gaps.length} gaps`);
+  const html = readFileSync(hp, 'utf8');
+  console.log(`PASS ${ledger.sourceKeys.length} keys, each placed once; ${Buffer.byteLength(html)} bytes; step 1 bound to ${ledger.newest_captain?.event_id}; ${report?.held?.length ?? 0} held steps; ${ledger.gaps.length} gaps`);
 }

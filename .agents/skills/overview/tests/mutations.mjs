@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildLedger} from '../ledger.mjs';
 import {render} from '../render.mjs';
-import {checkPage} from '../verify.mjs';
+import {checkPage, keysOf, parseD, LIMITS} from '../verify.mjs';
 import {makeFixture} from './fixture.mjs';
 
 const [snapPath, briefPath] = process.argv.slice(2);
@@ -23,6 +23,8 @@ const mergeIdx = fx.brief.steps.findIndex(s => s.merge);
 const mergeKey = fx.brief.steps[mergeIdx]?.keys.find(k => k.startsWith('pr:'));
 const mergeId = mergeKey?.slice(3);
 const s1 = fx.brief.steps[0];
+const attrRows = (html, id) => JSON.parse(html.match(new RegExp(`<app-table id="${id}"[^>]* rows='([^']*)'`))[1].replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
+const withD = (html, fn) => { const D = parseD(html); fn(D); return html.replace(/\{const D=.*;\n/, () => `{const D=${JSON.stringify(D)};\n`); };
 
 // Step-1 binding, checks 1 to 4.
 throwsWith(() => run(...mutate(s => { s.newest_captain = {...s.newest_captain, event_id: 'evt-newer', at: s.finished}; })), /check 1: step 1 answers an older Captain message/, 'check 1: a newer Captain message fails the render');
@@ -39,7 +41,10 @@ if (!snapPath) throwsWith(() => run(...mutate(() => {}, b => { b.steps[0].why = 
 const heldMerge = (s, b, name) => {
   const r = run(s, b);
   assert(r.report.held.some(h => h.keys.includes(mergeKey)), `${name}: step not held`);
-  assert(!new RegExp(`data-key="${mergeKey.replace(/[.#/]/g, '\\$&')}" data-merge="yes"`).test(r.overview), `${name}: page still advises merge`);
+  const D = parseD(r.overview);
+  assert(D.s[mergeIdx].h && !D.s[mergeIdx].m, `${name}: page still advises merge`);
+  assert(!/\bmerge\b(?! state)/i.test(attrRows(r.overview, 't-do')[mergeIdx][1]), `${name}: the Do cell still says merge`);
+  assert(D.s[mergeIdx].k.includes(mergeKey), `${name}: the held step lost its key`);
   assert.equal(r.report.merges, base.report.merges - 1);
   assert(r.overview.includes('Partial read:'), `${name}: no Partial read banner`);
   ok(name);
@@ -60,6 +65,8 @@ if (fx.brief.steps[mergeIdx].head) heldMerge(...mutate(s => { s.gh[mergeId].head
   const [s, b] = mutate(s => { s.crew[0].complete = false; s.sourceGaps.push({source: s.crew[0].code, reason: 'transcript read failed'}); });
   const r = run(s, b);
   assert(r.overview.includes('Partial read:') && r.report.gaps.length >= 1);
+  const placed = new Set(keysOf(parseD(r.overview)));
+  assert(buildLedger(s).rows.filter(x => x.kind === 'delivery').every(x => placed.has(x.key)));
   ok('failed crew read shows a Partial read banner and keeps deliveries');
 }
 {
@@ -94,7 +101,8 @@ if (s1.cites?.length) {
   const r = run(s, b);
   assert.equal(r.report.held.length, 0);
   assert.equal(r.report.merges, base.report.merges);
-  for (const st of b.steps.slice(1).filter(x => x.keys?.some(k => k.startsWith(`pr:${pr}`) || k.startsWith('wizard:')))) assert(st.keys.every(k => r.overview.includes(`data-key="${k}`)));
+  const D = parseD(r.overview);
+  b.steps.forEach((st, i) => { if (i && st.keys?.some(k => k.startsWith(`pr:${pr}`) || k.startsWith('wizard:'))) assert(st.keys.every(k => D.s[i].k.includes(k))); });
   ok('edited description: with step 1 rewritten, the merge and wizard steps for that PR still render');
 } else { skip++; console.log(`SKIP [${label}] edited description: step 1 cites no line`); }
 
@@ -115,16 +123,80 @@ if (s1.cites?.length) {
   } else { skip++; console.log(`SKIP [${label}] wizard pin: no wizard step`); }
 }
 {
-  const [s, b] = mutate(() => {}, b => { b.streams = Array.from({length: 5}, (_, i) => ({name: `S${i}`, stages: ['a', 'b'], at: 1})); });
-  const r = run(s, b);
-  const brief = r.overview.split('<section id="queue"')[0];
-  assert.equal((brief.match(/<svg id="rail-/g) ?? []).length, 3);
-  assert(r.overview.includes('More streams'));
-  ok('stream rails are capped at 3 on the Briefing tab');
+  const [s, b] = mutate(() => {}, b => { b.streams = Array.from({length: 5}, (_, i) => ({name: `S${i}`, stages: ['a', 'b', 'c'], at: i % 4})); });
+  const D = parseD(run(s, b).overview);
+  assert.deepEqual(D.st.map(x => [x.n, x.s.length, x.a]), b.streams.map(x => [x.name, 3, x.at]));
+  ok('every stream in the brief becomes one roadmap row with its stages and position');
+}
+
+{
+  const d = buildLedger(fx.snapshot).rows.find(r => r.kind === 'delivery');
+  if (d) {
+    const [s, b] = mutate(s => { s.mac.acks = {keys: [d.key]}; });
+    const D = parseD(run(s, b).overview);
+    assert(D.dl.i.some(x => (D.dl.g ?? '') + x.k === d.key && x.a === 1));
+    ok('an acknowledged handoff stays placed, marked for the Show acknowledged toggle');
+  } else { skip++; console.log(`SKIP [${label}] acknowledged handoff: no delivery`); }
+}
+
+// Page checks on the rendered fragment.
+const L0 = buildLedger(fx.snapshot);
+const fails = (html, re, name, report = base.report) => { const e = checkPage(html, L0, report); assert(e.some(x => re.test(x)), `${name}: got ${JSON.stringify(e)}`); ok(name); };
+{
+  const page = withD(base.overview, D => { D.c.i.splice(0, 1); });
+  fails(page, /omits/, 'a page that drops a key fails verify');
+  fails(withD(base.overview, D => { D.c.i.push({...D.c.i[0]}); }), /2 times/, 'a key placed twice fails verify');
+  fails(withD(base.overview, D => { D.x.push({k: 'pr:acme/widgets#999999', r: ['x', 'y']}); }), /unknown key/, 'a key the ledger lacks fails verify');
+}
+for (const t of ['table', 'button', 'input', 'select']) fails(base.overview.replace('<ul id="dt"', `<${t}></${t}><ul id="dt"`), new RegExp(`raw <${t}>`), `a raw <${t}> fails verify`);
+for (const t of ['iframe', 'img', 'h2', 'canvas']) fails(base.overview.replace('<ul id="dt"', `<${t}></${t}><ul id="dt"`), new RegExp(`<${t}>, which is not an allowed tag`), `<${t}> is not an allowed tag`);
+fails(base.overview.replaceAll('data-tab="Audit"', 'data-tab="Elsewhere"'), /option Audit has no panel/, 'an app-tabs option with no panel fails verify');
+fails(base.overview.replace('<app-table id="t-pr"', '<app-table data-tab="PRs" id="t-pr"'), /<app-table> has a data-tab attribute/, 'data-tab on an app-table fails verify');
+fails(base.overview.replace('<app-table id="t-out"', '<app-table data-if="others" id="t-out"'), /<app-table> has a data-if attribute/, 'data-if on an app-table fails verify');
+fails(base.overview.replace('<app-toggle name="others"', '<app-toggle data-tab="PRs" name="others"'), /<app-toggle> has a data-tab attribute/, 'data-tab on an app-toggle fails verify');
+fails(base.overview.replace('<app-select name="step" label="Step"', '<app-select name="step" label="Step" hint="x"'), /<app-select> has a hint attribute/, 'an undocumented attribute fails verify');
+fails(base.overview.replace(' label="Other repos"', ''), /<app-toggle> has no label attribute/, 'a component missing a required attribute fails verify');
+fails(base.overview.replace('<ul id="dt"', '<app-chart name="x"></app-chart><ul id="dt"'), /<app-chart> is not a show-visual component/, 'an undocumented app-* element fails verify');
+fails(base.overview.replace('<div class="pn" data-tab="Audit" hidden>', '<div class="pn" data-tab="Audit" hidden></div><div class="pn" data-tab="Audit" hidden>'), /option Audit has 2 panels/, 'a tab with two panels fails verify');
+fails(base.overview.replace('data-if="others" hidden', 'data-if="others"'), /data-if others is not hidden/, 'a toggle panel shown by default fails verify');
+fails(base.overview.replace(/(data-tab="Streams") hidden/, '$1'), /panel Streams is not hidden/, 'a non-default panel shown by default fails verify');
+fails(base.overview.replace(/(<p class="o">)/, '$1' + 'x'.repeat(LIMITS.bytes)), /over the 40000-byte limit/, 'a fragment over 40 KB fails verify');
+fails(base.overview.replace('<ul id="dt"', '<a href="http://example.com/x">x</a><ul id="dt"'), /non-https/, 'a non-https link fails verify');
+fails(base.overview.replace('<ul id="dt"', '<a href="https://github.com/acme/widgets/pull/1">GitHub</a><ul id="dt"'), /Greptile/, 'a GitHub link with no Greptile link fails verify');
+fails(base.overview.replace('stroke="var(--grid)"', 'stroke="#ff0000"'), /raw colour/, 'a hex colour in the SVG script fails verify');
+fails(base.overview.replace('.ok{color:var(--positive)}', '.ok{color:green}'), /raw colour/, 'a named colour in the CSS fails verify');
+fails(base.overview.replace('.ok{color:var(--positive)}', '.ok{color:rgb(0,128,0)}'), /raw colour/, 'an rgb() colour fails verify');
+fails(withD(base.overview, D => { D.s[mergeIdx].h = 'CI failure'; }), /advises merge for held step/, 'a held step that keeps its merge flag fails verify');
+fails(base.overview.replace(/(<app-table id="t-do"[^>]* rows=')([^']*)'/, (_, a, r) => a + r.replace(/\["2","[^"]*"/, '["2","Held, do not act yet: merge it anyway"') + "'"), /held step 2 still reads as merge advice/, 'a held step whose Do cell says merge fails verify', {...base.report, held: [{step: 2, keys: [], reason: 'x'}]});
+{
+  const wi = fx.brief.steps.findIndex(x => x.keys?.some(k => k.startsWith('wizard:')));
+  if (wi >= 0) {
+    const page = withD(base.overview, D => { D.s[wi].w[0].p = '/nonexistent/wizard-gone.sh'; });
+    assert(checkPage(page, L0, base.report).some(e => /path does not exist/.test(e)));
+    ok('a wizard path that is not on this Mac fails verify');
+  } else { skip++; console.log(`SKIP [${label}] wizard path: no wizard step`); }
 }
 {
-  const page = base.overview.replace(/ data-key="[^"]+"/, '');
-  assert(checkPage(page, buildLedger(fx.snapshot), base.report).some(e => /omits/.test(e)));
-  ok('a page that drops a key fails verify');
+  const html = base.overview.replace(/<script>[\s\S]*<\/script>/, '');
+  const stats = html.match(/<app-stat /g) ?? [];
+  assert(stats.length >= 3 && stats.length <= 4);
+  assert.equal(attrRows(html, 't-do').length, fx.brief.steps.length);
+  assert(/<div class="pn" data-tab="Do now">\n<p class="o"><b class="[a-z]+">Merge-ready: /.test(html));
+  assert(/<div class="pn" data-tab="Do now">\n<p class="o">[^]*?<app-table id="t-do" columns=/.test(html));
+  ok('without the script, the stats and the Do now verdict and table are in the markup');
+}
+{
+  assert(!base.overview.includes('label="Read gaps"'));
+  const [s, b] = mutate(s => { s.mac.prLimits.authored = s.mac.ops.prs.authored.length; });
+  const r = run(s, b);
+  const tile = r.overview.match(/<app-stat label="Read gaps" value="(\d+)" note="([^"]*)"/);
+  assert(tile && +tile[1] === r.report.gaps.length && tile[2].startsWith(r.report.gaps[0].source));
+  ok('the Read gaps tile shows only when there are gaps and names the first gap');
+}
+{
+  const labels = JSON.parse(base.overview.match(/<app-select name="step"[^>]* options='([^']*)'/)[1].replace(/&#39;/g, "'").replace(/&amp;/g, '&')).map(o => o.label);
+  assert.equal(labels.length, fx.brief.steps.length);
+  assert(labels.every((l, i) => l.startsWith(`${i + 1} · `)));
+  ok('the step picker has one numbered option per step');
 }
 console.log(`${pass} passed, ${skip} skipped [${label}]`);
