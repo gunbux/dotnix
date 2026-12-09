@@ -5,11 +5,12 @@ description: Give Chun a verified overview and action order for one Captain's wo
 
 # Overview
 
-This procedure reads the current state of one Captain's work. It shows an action order and the stream progress inline. It is read-only.
+This procedure reads the current state of one Captain's work. It shows an action order and the stream progress inline. It changes only crew records and issues, in the refresh step.
 
 ## Rules
 
-- Do not start work, run a wizard, renew a login, merge, or send a second ask card.
+- Every overview is the `show_visual` visual. A text-only overview is a failure. If the visual cannot be shown, fix the cause and run the procedure again. Do not send a text summary in its place.
+- Do not start work, run a wizard, renew a login, merge, or send a second ask card. The refresh step changes only crew records and issues, so that the read is true.
 - Do not run `git fetch` in Chun's checkout. The collector calls `ops-status` on PATH. If it is not on PATH, the collector runs the dotnix script from the repo, then from `~/.capy/work/dotnix-am`.
 - Use America/Los_Angeles for all times.
 - Write each fact from the read. Do not write a number that the read does not show.
@@ -20,14 +21,22 @@ This procedure reads the current state of one Captain's work. It shows an action
 - `CAPTAIN`: the Captain code, for example `GREP-109`.
 - `DRIVE`: the Captain drive folder, for example `captain-k8s-sailor`.
 - `REPOS` (optional): the work repositories. If you do not give them, the collector uses the repositories of the PRs that the Captain and crew link.
-- `SKILL`: the folder of this file. `RUN`: `~/.capy/work/overview/<CAPTAIN>`.
+- `SKILL`: `/Users/chunyu/.capy/drive/user-chun-yu-lam/skills/overview`, the Drive mirror of dotnix main. Chun's dotnix checkout can be behind main, so do not run the scripts from it. `RUN`: `~/.capy/work/overview/<CAPTAIN>`.
 
-## Procedure (6 tool calls)
+## Procedure
 
-1. **Collect.** Run one `execute`:
+1. **Refresh the crew and the issues.** The overview shows what the records say, so make the records true first. Read the crew with `tools.thread.list({captain: CAPTAIN})` and the open issues with `tools.issue.read({captain: CAPTAIN, status: 'open'})`. Check each one against its newest report and against live state:
+   - Archive a crew thread when its work is done and nothing waits on it.
+   - Rename a crew thread whose title no longer says what it does, for example a rollout percentage that changed.
+   - Close an issue when its work is done. When only part is left, update the issue to say what is left, for example "Mac Mini done; MacBook Pro left".
+   - Move an issue that waits on someone to Waiting, and say on whom.
+
+   The Crew tab shows the newest report line of each thread as Doing, not its title. A thread with no report shows "No report yet" with its title.
+
+2. **Collect.** Run one `execute`:
 
    ```js
-   const SKILL = "/Users/chunyu/repo/dotnix/.agents/skills/overview", RUN = `/Users/chunyu/.capy/work/overview/${CAPTAIN}`;
+   const SKILL = "/Users/chunyu/.capy/drive/user-chun-yu-lam/skills/overview", RUN = `/Users/chunyu/.capy/work/overview/${CAPTAIN}`;
    const body = (await tools.capy.bash({command: `cat ${SKILL}/collect.js`})).output;
    const run = new (Object.getPrototypeOf(async function () {}).constructor)("tools", "options", body);
    const snap = await run(tools, {captain: CAPTAIN, drive: DRIVE});
@@ -37,21 +46,21 @@ This procedure reads the current state of one Captain's work. It shows an action
 
    The output is the digest: the newest Captain message, every open item with its lane and reason, and the gaps.
 
-2. **Write `RUN/brief.json`.** Use the schema below. Put all judgment in this file. The scripts hold no facts about a day.
+3. **Write `RUN/brief.json`.** Use the schema below. Put all judgment in this file. The scripts hold no facts about a day.
 
-3. **Render and verify.** Run one `bash`:
+4. **Render and verify.** Run one `bash`:
 
    ```bash
    cd RUN && node SKILL/render.mjs ledger.json brief.json . && node SKILL/verify.mjs ledger.json brief.json overview.html
    ```
 
-   If a check fails, correct `brief.json` and run this step again. A `HELD` line is not a failure. It means that a live gate failed, and the Do now table shows "Held, do not act yet" on that step.
+   If a check fails, correct `brief.json` and run this step again. If step 2 shows a crew thread or issue that step 1 missed, fix the record and run steps 2 to 4 again. A `HELD` line is not a failure. It means that a live gate failed, and the Do now table shows "Held, do not act yet" on that step.
 
-4. **Read `RUN/overview.html`.**
+5. **Read `RUN/overview.html` with the `read` tool.** The render keeps every line at 1,500 characters or fewer, and `verify.mjs` fails on a longer line, so the read returns the whole file. Do not rebuild, shorten or summarise the html. If the read shows a cut line, stop and fix `render.mjs`.
 
-5. **Call `show_visual`** with the full text of `overview.html`. Give it a title such as `GREP-109 overview, Dec 8 4:07 PM`. Do not add a title inside the html.
+6. **Call `show_visual`.** This step is mandatory on every overview. Pass the content of `overview.html` exactly as the read returned it, as the html. Give it a title such as `GREP-109 overview, Dec 8 4:07 PM`. Do not add a title inside the html.
 
-6. **Send the chat text.** Send the text of `RUN/chat.md`. If step 1 asks Chun for a decision, send it as an ask card.
+7. **Send the chat text.** Send the text of `RUN/chat.md` after the visual. If the newest Captain message asks Chun for a decision, send it as an ask card.
 
 ## brief.json
 
@@ -82,7 +91,7 @@ Write the brief with these rules:
 - **Wizards.** Put the wizard key in the step. The render prints the Mac name, the stage and the full path. Do not type a path.
 - **Streams.** Give the streams that changed or that have a step. The Streams tab draws one roadmap row for each stream. Keep a stage name short: the row prints all stage names only when they fit.
 - **Next.** A `next` line that names a crew code becomes the Until cell of that thread in the Streams tab. Other lines show under the table.
-- **Deliveries.** Mark a crew handoff `primary` when a crew thread sent it to Chun directly and it needs his attention. Primary handoffs come first in the Crew tab, with the summary.
+- **Deliveries.** Mark a crew handoff `primary` when a crew thread sent it to Chun directly and it needs his attention. Primary handoffs come first in the Crew tab's handoff list, with the summary.
 - **Links.** Write `{pr:N}` or `{pr:owner/repo#N}` for a PR, and `{t:ISO}` for a time. The render adds the GitHub and Greptile links.
 
 ## The visual
@@ -94,12 +103,12 @@ Write the brief with these rules:
 - **Do now:** the verdict line, the action order table (#, Do, Where), and a step picker. The panel under the picker shows the why, the gate line, the GitHub and Greptile links, and for a wizard the Mac and the full path. A held step shows its hold reason and no merge words.
 - **Streams:** a legend, then an SVG roadmap with one row per stream, then the Runs now table.
 - **PRs:** the effort PRs (4 rows at most), a link list, and an Other repos toggle for open PRs outside the effort.
-- **Crew:** the crew handoffs (a Show acknowledged toggle adds the seen ones), the live crew threads, and the issues.
+- **Crew:** the live crew threads (Thread, State, Doing from the newest report) and the open issues come first. A Show handoffs toggle, off by default, shows the crew handoffs, and inside it a Show acknowledged toggle adds the seen ones.
 - **Audit:** the held and dropped items with reasons, the closed items as counts, the coverage line and the read sources.
 
 Each tab is one `<div data-tab="…">` with its components inside, and an inactive tab's div has `hidden`. A table that a toggle shows sits in a nested `<div data-if="<toggle name>" hidden>`. The stats row is outside every tab. An `app-*` element carries only the attributes that show-visual documents for it, plus id, class, style, slot, hidden and title. The host rejects any other attribute, so never put `data-tab` or `data-if` on a component.
 
-The stats, the verdict and the Do now table are in the markup, so the default tab needs no script. The other tabs are built by one inline script from one data literal, `const D={...}`. Each item in `D` carries its ledger key in `k`. Done and closed items are one prefix tree of keys in `D.done`, shown as one count line in Audit. A `g` on an object is a prefix for the keys of that object and of the objects inside it, so a shared folder or repository is written once. `verify.mjs` reads the keys from `D` and checks that each ledger key is placed exactly once.
+The stats, the verdict and the Do now table are in the markup, so the default tab needs no script. The other tabs are built by one inline script from one data literal, `const D={...}`. The render breaks `D`, the JSON attributes and long paragraphs between values, so no line is over 1,500 characters. Each item in `D` carries its ledger key in `k`. Done and closed items are one prefix tree of keys in `D.done`, shown as one count line in Audit. A `g` on an object is a prefix for the keys of that object and of the objects inside it, so a shared folder or repository is written once. `verify.mjs` reads the keys from `D` and checks that each ledger key is placed exactly once.
 
 ## Acknowledgments
 
@@ -109,6 +118,6 @@ When Chun says "seen", the Captain adds the delivery keys to `~/.capy/drive/<DRI
 
 Run `node SKILL/tests/mutations.mjs`. To test the live run, give the snapshot and brief: `node SKILL/tests/mutations.mjs RUN/snapshot.json RUN/brief.json`.
 
-The tests cover the step-1 checks, the held merge steps, the read gaps, and the page checks in `verify.mjs`: each key placed once, only allowed tags, only documented attributes on each `app-*` element, one hidden `<div>` panel for each tab, no raw `table`, `button`, `input` or `select`, https links with a Greptile link for each GitHub link, no raw colours, existing paths, and the 40 KB limit.
+The tests cover the step-1 checks, the held merge steps, the read gaps, and the page checks in `verify.mjs`: each key placed once, only allowed tags, only documented attributes on each `app-*` element, one hidden `<div>` panel for each tab, no raw `table`, `button`, `input` or `select`, https links with a Greptile link for each GitHub link, no raw colours, existing paths, the 40 KB limit, and the 1,500-character line limit. They also check that a large crew renders under the line limit, that Doing comes from the newest report, and that the Crew tab puts threads and issues before the handoff toggle.
 
 To see the visual outside the chat, run `node SKILL/preview.mjs RUN/overview.html RUN/shots`. It writes `preview.html` with a stand-in for the `show_visual` frame and components, screenshots every tab at 430 and 760 px in light and dark, and fails on horizontal overflow at 320, 430 and 760 px. The stand-in is close to the frame, but it is not the frame.

@@ -137,6 +137,13 @@ for (let i = 0; i < targets.length; i += 15) {
   });
 }
 const ART = /(?:drive:\/\/[^\s)>\]`]+|\/Users\/[^\s)>\]`]+\.(?:html|md|pdf|png)|\breports\/[\w.-]+\.(?:html|md|pdf))/;
+// A crew thread's Doing line: the first plain line of its newest report, because a thread title goes stale.
+const statusLine = t => {
+  const ls = String(t).split('\n').map(l => l.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`]+/g, '').replace(/^\s*(?:#+|[-*>]|\d+[.)])\s*/, '').trim())
+    .filter(l => l && !/^(outcome|status|summary|pr|needs|cost|lesson)s?:?$/i.test(l));
+  const l = ls[0] ?? '';
+  return l.length > 140 ? l.slice(0, 139).replace(/\s+\S*$/, '') + '…' : l;
+};
 const scanCrew = async row => {
   const events = [], seen = new Set(); let cursor, complete = false, meta = null;
   for (let page = 0; page < (options.maxPages ?? 12); page++) {
@@ -153,7 +160,9 @@ const scanCrew = async row => {
   const asks = meta?.open_asks ?? [];
   if (asks.length < (meta?.open_asks_count ?? row.open_asks_count ?? 0)) gap(row.code, 'Open ask preview omits keys.');
   const kept = events.filter(e => e.human || (e.source === 'assistant' && (e.files || e.refs || ART.test(e.text ?? ''))));
-  return {id: row.id, code: row.code, complete, asks, events: kept.sort((a, b) => a.at.localeCompare(b.at))};
+  const said = [...(meta?.recent ?? []).filter(x => x.role === 'report').map(x => ({at: x.created_at, text: x.text})),
+    ...events.filter(x => x.source === 'assistant' && x.text).map(x => ({at: x.at, text: x.text}))].sort((a, b) => b.at.localeCompare(a.at))[0];
+  return {id: row.id, code: row.code, complete, asks, doing: said ? {at: said.at, text: statusLine(said.text)} : null, events: kept.sort((a, b) => a.at.localeCompare(b.at))};
 };
 const crew = [];
 for (let i = 0; i < roster.length; i += 5) crew.push(...await Promise.all(roster.slice(i, i + 5).map(scanCrew)));

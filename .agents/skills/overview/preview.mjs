@@ -110,7 +110,7 @@ return {opts:out,dl:[a,b,rows('t-dl')],filled:['t-run','t-pr','t-crew','t-x'].ma
       for (const theme of ['light', 'dark']) {
         await on('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: theme}]});
         for (const toggles of [false, true]) {
-          await run(`visual.set('others',${toggles});visual.set('acked',${toggles});visual.set('step','1')`);
+          await run(`visual.set('others',${toggles});visual.set('handoffs',${toggles});visual.set('acked',${toggles});visual.set('step','1')`);
           for (const tab of tabs) {
             const m = await run(`visual.set('view',${JSON.stringify(tab)});dispatchEvent(new Event('resize'));${measure}`);
             assert.deepEqual(m.shown, [tab], `${width}px ${theme} ${tab}: shown ${m.shown}`);

@@ -119,7 +119,8 @@ export function buildLedger(s) {
     const acked = ackAt.has(key) && (!ackAt.get(key) || ackAt.get(key) >= d.at);
     put('delivery', id, acked ? 'closed' : 'reports', acked ? 'You marked it seen.' : 'Sent by the crew; not marked seen.', d);
   }
-  for (const t of s.roster ?? []) put('crew', t.code, t.archived ? 'closed' : 'crew', t.archived ? 'Archived.' : `${t.status}.`, t);
+  const said = new Map((s.crew ?? []).map(c => [c.code, c.doing]));
+  for (const t of s.roster ?? []) put('crew', t.code, t.archived ? 'closed' : 'crew', t.archived ? 'Archived.' : `${t.status}.`, {...t, doing: said.get(t.code)?.text || null, doingAt: said.get(t.code)?.at ?? null});
   const sourceKeys = [...rows.keys()];
   if (new Set(sourceKeys).size !== rows.size) throw Error('Ledger key collision');
   const lanes = Object.fromEntries(LANES.map(l => [l, [...rows.values()].filter(r => r.lane === l).length]));
@@ -134,8 +135,10 @@ export function digest(l) {
   const brief = r => ({key: r.key, title: r.data.title ?? r.data.name ?? r.data.artifact ?? r.id, lane: r.lane, reason: r.reason,
     ...(r.kind === 'pr' && r.data.gate ? {head: r.data.gate.head?.slice(0, 10), reviewers: r.data.gate.reviewers, unresolvedThreads: r.data.gate.threadUrls} : {}),
     ...(r.kind === 'wizard' ? {path: r.data.path, stage: `${r.data.stages_done}/${r.data.stages_total}`, next: r.data.next_stage, safe: r.data.safe} : {}),
-    ...(r.kind === 'delivery' ? {at: r.data.at, excerpt: r.data.excerpt} : {})});
-  const want = ['action', 'waits', 'parked', 'work', 'reports'];
+    ...(r.kind === 'delivery' ? {at: r.data.at, excerpt: r.data.excerpt} : {}),
+    ...(r.kind === 'crew' ? {status: r.data.status, doing: r.data.doing, doingAt: r.data.doingAt} : {}),
+    ...(r.kind === 'issue' ? {state: r.data.state, owner: r.data.owner} : {})});
+  const want = ['action', 'waits', 'parked', 'work', 'reports', 'crew'];
   return {at: l.at, captain: l.captain, newest_captain: l.newest_captain, gaps: l.gaps, lanes: l.lanes,
     items: l.rows.filter(r => want.includes(r.lane) && !(r.kind === 'wizard' && r.lane === 'parked' && !r.data.safe)).map(brief),
     closedSince: l.rows.filter(r => r.kind === 'pr' && r.lane === 'closed' && r.data.closedAt).map(r => r.key)};

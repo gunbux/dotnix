@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildLedger} from '../ledger.mjs';
 import {render} from '../render.mjs';
-import {checkPage, keysOf, parseD, LIMITS} from '../verify.mjs';
+import {checkPage, keysOf, parseD, D_LITERAL, LIMITS} from '../verify.mjs';
 import {makeFixture} from './fixture.mjs';
 
 const [snapPath, briefPath] = process.argv.slice(2);
@@ -24,7 +24,7 @@ const mergeKey = fx.brief.steps[mergeIdx]?.keys.find(k => k.startsWith('pr:'));
 const mergeId = mergeKey?.slice(3);
 const s1 = fx.brief.steps[0];
 const attrRows = (html, id) => JSON.parse(html.match(new RegExp(`<app-table id="${id}"[^>]* rows='([^']*)'`))[1].replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
-const withD = (html, fn) => { const D = parseD(html); fn(D); return html.replace(/\{const D=.*;\n/, () => `{const D=${JSON.stringify(D)};\n`); };
+const withD = (html, fn) => { const D = parseD(html); fn(D); return html.replace(D_LITERAL, () => `{const D=${JSON.stringify(D)};\n`); };
 
 // Step-1 binding, checks 1 to 4.
 throwsWith(() => run(...mutate(s => { s.newest_captain = {...s.newest_captain, event_id: 'evt-newer', at: s.finished}; })), /check 1: step 1 answers an older Captain message/, 'check 1: a newer Captain message fails the render');
@@ -175,6 +175,37 @@ fails(base.overview.replace(/(<app-table id="t-do"[^>]* rows=')([^']*)'/, (_, a,
     assert(checkPage(page, L0, base.report).some(e => /path does not exist/.test(e)));
     ok('a wizard path that is not on this Mac fails verify');
   } else { skip++; console.log(`SKIP [${label}] wizard path: no wizard step`); }
+}
+fails(base.overview.replace('<ul id="dt"', `<p class="o">${'x'.repeat(LIMITS.line + 1)}</p><ul id="dt"`), /over the 1500-character limit/, 'a line over 1500 characters fails verify');
+{
+  const [s, b] = mutate(s => {
+    for (let i = 0; i < 60; i++) {
+      s.roster.push({...s.roster[0], id: `jam_x${i}`, code: `DEMO-${100 + i}`, title: 'A long stale title '.repeat(6)});
+      s.crew.push({id: `jam_x${i}`, code: `DEMO-${100 + i}`, complete: true, asks: [], doing: {at: s.finished, text: 'Watching the rollout at 5% & <checks> '.repeat(3)}, events: []});
+    }
+    s.fleet.crew.total_live += 60;
+  });
+  const r = run(s, b), lines = r.overview.split('\n');
+  assert(r.overview.length > 3 * LIMITS.line && lines.every(l => l.length <= LIMITS.line), `longest line ${Math.max(...lines.map(l => l.length))}`);
+  assert.equal(checkPage(r.overview, buildLedger(s), r.report).length, 0);
+  assert.equal(parseD(r.overview).c.i.length, (parseD(base.overview).c.i?.length ?? 1) + 60);
+  ok('a large crew renders with every line under 1500 characters and still verifies');
+}
+{
+  const crewOf = s => { const c = parseD(run(s, fx.brief).overview).c; return c.i ?? [c]; };
+  const live = fx.snapshot.roster.find(t => !t.archived && fx.snapshot.crew.some(c => c.code === t.code));
+  const [s] = mutate(s => { s.crew.find(c => c.code === live.code).doing = {at: s.finished, text: 'Rollout at 5%; watching errors.'}; });
+  assert(crewOf(s).some(x => x.d === 'Rollout at 5%; watching errors.'));
+  assert(!crewOf(s).some(x => x.d === live.title));
+  const [s2] = mutate(s => { for (const c of s.crew) c.doing = null; });
+  assert(crewOf(s2).every(x => x.d.startsWith('No report yet. Title: ')) && crewOf(s2).some(x => x.d === `No report yet. Title: ${live.title}`));
+  ok('crew Doing shows the newest report line, not the thread title');
+}
+{
+  const crew = base.overview.slice(base.overview.indexOf('data-tab="Crew"'), base.overview.indexOf('data-tab="Audit"'));
+  const at = id => crew.indexOf(id);
+  assert(at('id="t-crew"') >= 0 && at('id="t-crew"') < at('id="t-is"') && at('id="t-is"') < at('name="handoffs"') && at('name="handoffs"') < at('data-if="handoffs" hidden') && at('data-if="handoffs" hidden') < at('id="t-dl"'));
+  ok('the Crew tab shows threads and issues first, and handoffs only behind the Show handoffs toggle');
 }
 {
   const html = base.overview.replace(/<script>[\s\S]*<\/script>/, '');

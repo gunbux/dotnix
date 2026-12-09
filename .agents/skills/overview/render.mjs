@@ -6,14 +6,24 @@ import {readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {gateProblems, safeWizard} from './ledger.mjs';
-import {checkBrief, checkPage, keysOf, TABS} from './verify.mjs';
+import {checkBrief, checkPage, keysOf, LIMITS, TABS} from './verify.mjs';
 import {page} from './preview.mjs';
 
 const TZ = 'America/Los_Angeles';
 const PR = /\{pr:(?:([^}#]+)#)?(\d+)\}/g, T = /\{t:([^}]+)\}/g;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const attr = v => JSON.stringify(v).replace(/[&<>']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;'}[c]));
-const literal = v => JSON.stringify(v).replace(/[<>&\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+// JSON that breaks between values, never inside a string, so that each line stays well under LIMITS.line after escaping.
+const WRAP = LIMITS.line * 0.6;
+const json = v => {
+  const s = JSON.stringify(v) ?? 'null';
+  if (s.length <= WRAP || v === null || typeof v !== 'object') return s;
+  const a = Array.isArray(v), parts = a ? v.map(json) : Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => JSON.stringify(k) + ':' + json(x));
+  return (a ? '[' : '{') + '\n' + parts.join(',\n') + '\n' + (a ? ']' : '}');
+};
+// Text for a <p>: break at spaces so no line passes WRAP.
+const para = s => s.split(' ').reduce((o, w) => { if (o.at(-1) && o.at(-1).length + w.length + 1 > WRAP) o.push(w); else o[o.length - 1] = o.at(-1) ? o.at(-1) + ' ' + w : w; return o; }, ['']).join('\n');
+const attr = v => json(v).replace(/[&<>']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;'}[c]));
+const literal = v => json(v).replace(/[<>&\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 const iso = t => typeof t === 'string' && !Number.isNaN(Date.parse(t));
 const fmt = (t, o) => iso(t) ? new Intl.DateTimeFormat('en-US', {timeZone: TZ, ...o}).format(new Date(t)) : 'time unverified';
 const hm = t => fmt(t, {hour: 'numeric', minute: '2-digit', timeZoneName: 'short'});
@@ -97,7 +107,7 @@ export function render(ledger, brief) {
   const crew = rest(r => r.kind === 'crew' && r.lane === 'crew').map(r => {
     take([r.key]);
     const d = r.data, u = nextLines.find(l => l.includes(d.code));
-    return {k: r.key, s: d.status, d: txt(d.title ?? ''), at: clock(d.updatedAt), ...(u ? {u} : {})};
+    return {k: r.key, s: d.status, d: d.doing ? txt(d.doing) : `No report yet. Title: ${txt(d.title ?? '')}`, at: clock(d.doingAt ?? d.updatedAt), ...(u ? {u} : {})};
   }).sort((a, b) => (a.s === 'idle') - (b.s === 'idle'));
   const looseNext = nextLines.filter(l => !crew.some(c => l.includes(c.k.slice(5))));
 
@@ -191,7 +201,7 @@ export function render(ledger, brief) {
     `<app-tabs name="view" options='${attr(TABS)}' value="${TABS[0]}"></app-tabs>`,
     `<div>${stats.map(([l, v, n]) => `<app-stat label="${esc(l)}" value="${esc(v)}" note="${esc(n)}"></app-stat>`).join('')}</div>`,
     panel('Do now',
-      `<p class="o">${verdict}</p>`,
+      `<p class="o">${para(verdict)}</p>`,
       table('t-do', ['#', 'Do', 'Where'], steps.map(x => x.row)),
       `<app-select name="step" label="Step" options='${attr(steps.map((x, i) => ({value: String(i + 1), label: x.label})))}' value="1"></app-select>`,
       '<ul id="dt"></ul>'),
@@ -199,24 +209,27 @@ export function render(ledger, brief) {
       `<app-legend items='${attr([{label: 'Done', color: 3}, {label: 'Now', color: 1}, {label: 'Next', color: 5}])}'></app-legend>`,
       '<svg id="road" width="100%" height="0" role="img" aria-label="Stream stages"></svg>',
       table('t-run', ['Thread', 'Doing', 'Until']),
-      looseNext.length ? `<p class="o m">Next, no action from you: ${esc(looseNext.join(' '))}</p>` : ''),
+      looseNext.length ? `<p class="o m">${para(`Next, no action from you: ${esc(looseNext.join(' '))}`)}</p>` : ''),
     panel('PRs',
       table('t-pr', ['PR', 'What', 'Gate', 'Next']),
       '<ul id="l-pr" class="l"></ul>',
       '<app-toggle name="others" label="Other repos"></app-toggle>',
       `<div class="pn" data-if="others" hidden>${table('t-out', ['Repo', 'Open', 'PRs'])}</div>`),
     panel('Crew',
-      table('t-dl', ['From', 'What', 'Sent', 'Path']),
-      `<p class="o m">${dp ? `Paths are under <code>${esc(dp)}</code>. ` : ''}When Chun says “seen”, the Captain adds the keys to ${esc(ledger.drive)}/overviews/acks.json.</p>`,
-      '<app-toggle name="acked" label="Show acknowledged"></app-toggle>',
       table('t-crew', ['Thread', 'State', 'Doing']),
-      table('t-is', ['Issue', 'State', 'What'])),
+      table('t-is', ['Issue', 'State', 'What']),
+      `<app-toggle name="handoffs" label="Show handoffs (${deliveries.filter(d => !d.a).length})"></app-toggle>`,
+      `<div class="pn" data-if="handoffs" hidden>`,
+      table('t-dl', ['From', 'What', 'Sent', 'Path']),
+      `<p class="o m">${para(`${dp ? `Paths are under <code>${esc(dp)}</code>. ` : ''}When Chun says “seen”, the Captain adds the keys to ${esc(ledger.drive)}/overviews/acks.json.`)}</p>`,
+      '<app-toggle name="acked" label="Show acknowledged"></app-toggle>',
+      '</div>'),
     panel('Audit',
       table('t-x', ['Item', 'Why']),
       '<ul id="l-x" class="l"></ul>',
-      `<p class="o">${esc(coverage)}</p>`,
-      `<p class="o m">${esc(sources)}</p>`,
-      ...gaps.map(g => `<p class="o wn"><b>${esc(g.source)}:</b> ${esc(g.reason)}</p>`)),
+      `<p class="o">${para(esc(coverage))}</p>`,
+      `<p class="o m">${para(esc(sources))}</p>`,
+      ...gaps.map(g => `<p class="o wn"><b>${esc(g.source)}:</b> ${para(esc(g.reason))}</p>`)),
   ].filter(Boolean).join('\n');
   const script = `<script>
 {const D=${literal(D)};

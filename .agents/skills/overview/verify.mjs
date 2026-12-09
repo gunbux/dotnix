@@ -3,7 +3,7 @@
 import {readFileSync, existsSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 
-export const LIMITS = {verdict: 60, action: 120, why: 130, briefNext: 3, bytes: 40000};
+export const LIMITS = {verdict: 60, action: 120, why: 130, briefNext: 3, bytes: 40000, line: 1500};
 export const TABS = ['Do now', 'Streams', 'PRs', 'Crew', 'Audit'];
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const plain = s => String(s ?? '').replace(/\{pr:(?:[^}#]+#)?(\d+)\}/g, '#$1').replace(/\{t:[^}]+\}/g, '00:00 PST').replace(/\*\*/g, '');
@@ -82,9 +82,10 @@ export const COMPONENTS = {
 };
 const GLOBAL_ATTRS = ['id', 'class', 'style', 'slot', 'hidden', 'title'];
 
-// The fragment's data literal: `const D=<JSON>;` on one line of its one script.
+// The fragment's data literal: `const D=<JSON>;` at the top of its one script, wrapped over lines.
+export const D_LITERAL = /\{const D=([\s\S]*?);\n/;
 export function parseD(html) {
-  const m = html.match(/<script>\n\{const D=(.*);\n/);
+  const m = html.match(new RegExp('<script>\n' + D_LITERAL.source));
   if (!m) return null;
   try { return JSON.parse(m[1]); } catch { return null; }
 }
@@ -179,11 +180,12 @@ export function checkPage(html, ledger, report) {
   for (const i of [...(D.s ?? []).flatMap(s => s.i ?? []), ...(D.pr ?? []).map(p => p.i ?? p.k?.slice(3)), ...keysOf(D.x ?? []).filter(k => k.startsWith('pr:')).map(k => k.slice(3))]) if (!/^[\w.-]+\/[\w.-]+#\d+$/.test(i)) errors.push(`PR link id ${i} is not owner/repo#N`);
 
   const style = (html.match(/<style>[\s\S]*?<\/style>/g) ?? []).join('');
-  const script = (html.match(/<script>[\s\S]*?<\/script>/g) ?? []).join('').replace(/\{const D=.*;\n/, '');
+  const script = (html.match(/<script>[\s\S]*?<\/script>/g) ?? []).join('').replace(D_LITERAL, '');
   const code = style + script + [...html.matchAll(/ (?:fill|stroke|color|style)="([^"]*)"/g)].map(m => m[1]).join(';');
   if (/#[0-9a-f]{3,8}\b(?![\w-])/i.test(style) || /(?:fill|stroke|color)\s*[:=]\s*["']?#/i.test(code) || /\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(/i.test(code)
     || /(?:color|fill|stroke|background)[^;{}]*?[:=]\s*["']?(?:white|black|red|green|blue|gray|grey|orange|yellow|purple|pink)\b/i.test(code)) errors.push('fragment uses a raw colour; use theme variables');
 
+  html.split('\n').forEach((l, i) => { if (l.length > LIMITS.line) errors.push(`line ${i + 1} is ${l.length} characters, over the ${LIMITS.line}-character limit; the read tool cuts it`); });
   const bytes = Buffer.byteLength(html);
   if (bytes > LIMITS.bytes) errors.push(`fragment is ${bytes} bytes, over the ${LIMITS.bytes}-byte limit`);
   return errors;
