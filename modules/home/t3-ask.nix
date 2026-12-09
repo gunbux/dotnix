@@ -46,6 +46,8 @@
     Service = {
       Type = "oneshot";
       RemainAfterExit = true;
+      Restart = "on-failure";
+      RestartSec = 5;
       ExecStart = "${tailscale} funnel --bg --https=8443 http://127.0.0.1:8789";
       ExecStop = "${tailscale} funnel --https=8443 off";
     };
