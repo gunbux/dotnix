@@ -14,18 +14,18 @@ let
   base = "https://downloads.capy.ai/stable";
   # Versions and sha512 values from latest-mac.yml, latest-linux.yml and
   # latest-linux-arm64.yml. Capy can publish Linux and macOS on different days.
-  macVersion = "0.11.0";
+  macVersion = "0.11.1";
   linuxVersion = "0.11.1";
   sources = {
     aarch64-darwin = rec {
       version = macVersion;
       url = "${base}/Capy-${version}-arm64.zip";
-      hash = "sha512-WCh/FN4qLlG6k3X3ao6IUo3/E2xiMr1cY8q52G29nuiwDAa+hrH9Renj1qiFyvL3fOpErwrxhyFyPIcE57ucKw==";
+      hash = "sha512-cxhZay5SzX3ccNfUUk6FAB0Z4P6Eelxx1sl7KpQYKAXeA8qEQDKfc6CMiWOeUZEqw6caMooROIcI+WU5Ak1Dqw==";
     };
     x86_64-darwin = rec {
       version = macVersion;
       url = "${base}/Capy-${version}-x64.zip";
-      hash = "sha512-sRhXKbu2Yu8+ZoKitQRmSrkviZLUUWobM085n0TBKiyyo9c5Zn1Pami4QUT/3UdbPhQ3EiltY8O1c2UGZOeikg==";
+      hash = "sha512-gN8+QEjjIP6BwDn3tZ0uFkuKlpddU8FOlPD86b6IwxYtONXpk7IW1k2UaW81MHcpU1sEeNTJGWiWWRwwjYREWg==";
     };
     x86_64-linux = rec {
       version = linuxVersion;

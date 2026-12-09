@@ -16,7 +16,7 @@
     libcxx
     libelf
     libqalculate
-    libz
+    zlib
     logiops
     nfs-utils
     pinentry-tty
