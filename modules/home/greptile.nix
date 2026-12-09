@@ -54,10 +54,10 @@
   # metrics, monitors). nixpkgs' `pup` is an unrelated HTML parser.
   datadog-pup = pkgs.stdenvNoCC.mkDerivation {
     pname = "datadog-pup";
-    version = "3.0.3";
+    version = "3.1.0";
     src = pkgs.fetchurl {
-      url = "https://github.com/DataDog/pup/releases/download/v3.0.3/pup_3.0.3_Darwin_arm64.tar.gz";
-      hash = "sha256-tgqS8sAzqPOQTdoaiuNZP20vnLe/1zoGCflSzVYLHgU=";
+      url = "https://github.com/DataDog/pup/releases/download/v3.1.0/pup_3.1.0_Darwin_arm64.tar.gz";
+      hash = "sha256-cP1EU5RKr6ELSPlcTSo3HLJ285fEKmubkdXlW2zY0UU=";
     };
     sourceRoot = ".";
     installPhase = "install -Dm755 pup $out/bin/pup";

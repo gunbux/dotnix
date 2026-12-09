@@ -23,7 +23,7 @@
   extensionsSrc = pkgs.fetchFromGitHub {
     owner = "vicinaehq";
     repo = "extensions";
-    rev = "85282aa0fee6a3b8563db89f1874833c9e33e231";
+    rev = "c27cc657ec6a16f24c8b202bfbd3d9c600fdf632";
     sparseCheckout = map (name: "extensions/${name}") extensionNames;
     hash = "sha256-h9G/BF+P21sL3ER57UCGrngetTV/VGGSJevfwW++lAI=";
   };
