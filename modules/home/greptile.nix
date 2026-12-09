@@ -1,10 +1,20 @@
 # Greptile (greptilia) local development toolchain
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
 }: let
+  # PlanetScale's agent skills, linked for Claude Code and other agents.
+  planetscaleSkills = lib.filterAttrs (name: type: type == "directory" && lib.hasPrefix "planetscale-" name) (builtins.readDir inputs.planetscale-skills);
+  planetscaleSkillFiles = lib.concatMapAttrs (name: _:
+    lib.genAttrs [".agents/skills/${name}" ".claude/skills/${name}"] (_: {
+      source = "${inputs.planetscale-skills}/${name}";
+      force = true;
+    }))
+  planetscaleSkills;
+
   # greptilia requires an exact bun version; nixpkgs lags behind.
   # Bump alongside greptilia's onboarding requirement.
   bun-greptile = pkgs.bun.overrideAttrs (old: {
@@ -102,6 +112,7 @@ in {
     ops-status # Wizards, logins and PRs for a Captain overview
     tfplan-guard # Stops a wizard's apply when the plan differs from the reviewed plan
     greptile-cli # `greptile review` of local changes; custom package in pkgs/
+    pscale # PlanetScale CLI; `pscale auth login` once per machine
     # The pre-commit hook lints staged .github/workflows changes with these
     # (scripts/lint/workflows.sh), so even merges from main need them.
     actionlint
@@ -132,6 +143,11 @@ in {
   ];
 
   programs.git.settings.user.email = "chunyu@greptile.com";
+
+  home.file = planetscaleSkillFiles;
+
+  # Hosted PlanetScale MCP server; OAuth starts on first tool use.
+  programs.mcp.servers.planetscale.url = "https://mcp.pscale.dev/mcp/planetscale";
 
   # ~/.aws/config is left unmanaged so `aws configure sso` can write profiles
   programs.awscli.enable = true;

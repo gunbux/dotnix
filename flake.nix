@@ -64,6 +64,11 @@
       url = "github:greptileai/skills";
       flake = false;
     };
+    # PlanetScale's agent skills (planetscale-* dirs); modules/home/greptile.nix links them in.
+    planetscale-skills = {
+      url = "github:planetscale/skills";
+      flake = false;
+    };
     torlink.url = "github:baairon/torlink";
     # Superlogical Rex CLI and Home Manager module (prebuilt, stable channel).
     # flake.lock records the immutable release URL; `nix flake update rex` moves it.

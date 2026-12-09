@@ -638,6 +638,22 @@
         "type": "github"
       }
     },
+    "planetscale-skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796679837,
+        "narHash": "sha256-fSj+sznxmL3VzmafdOkEuj5TbKmUtU8H9jXTQAVYTWM=",
+        "owner": "planetscale",
+        "repo": "skills",
+        "rev": "17e196b261a74935b602a924ab5a85a1335d7f59",
+        "type": "github"
+      },
+      "original": {
+        "owner": "planetscale",
+        "repo": "skills",
+        "type": "github"
+      }
+    },
     "prview": {
       "inputs": {
         "nixpkgs": [
@@ -696,6 +712,7 @@
         "noctalia-community-plugins": "noctalia-community-plugins",
         "noctalia-official-plugins": "noctalia-official-plugins",
         "paperwm": "paperwm",
+        "planetscale-skills": "planetscale-skills",
         "prview": "prview",
         "rex": "rex",
         "sops-nix": "sops-nix",
