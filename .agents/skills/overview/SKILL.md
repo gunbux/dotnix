@@ -5,7 +5,7 @@ description: Give Chun a verified overview and action order for one Captain's wo
 
 # Overview
 
-This procedure reads the current state of one Captain's work. It shows an action order and the stream progress inline. It changes only crew records and issues, in the refresh step.
+This procedure reads the current state of one Captain's work. It shows an action order and every stream of work, ongoing or stalled, inline. It changes only crew records and issues, in the refresh step.
 
 ## Rules
 
@@ -30,6 +30,7 @@ This procedure reads the current state of one Captain's work. It shows an action
    - Rename a crew thread whose title no longer says what it does, for example a rollout percentage that changed.
    - Close an issue when its work is done. When only part is left, update the issue to say what is left, for example "Mac Mini done; MacBook Pro left".
    - Move an issue that waits on someone to Waiting, and say on whom.
+   - Update `~/.capy/drive/<DRIVE>/streams.json` (see "Stream registry"). Each open issue must be in the `issues` of one stream. Add a stream for new work. Set the `state`, `where` and `next` of each stream from the newest reports.
 
    The Crew tab shows the newest report line of each thread as Doing, not its title. A thread with no report shows "No report yet" with its title.
 
@@ -62,6 +63,33 @@ This procedure reads the current state of one Captain's work. It shows an action
 
 7. **Send the chat text.** Send the text of `RUN/chat.md` after the visual. If the newest Captain message asks Chun for a decision, send it as an ask card.
 
+## Stream registry
+
+Each Captain keeps one registry of its streams of work at `~/.capy/drive/<DRIVE>/streams.json`. The registry, not the brief, decides which streams the overview shows. The overview shows every stream in the registry.
+
+```json
+{
+  "updated": "<ISO time>",
+  "streams": [
+    {"id": "release-path-drift", "name": "Prod release path / staging↔prod drift", "issues": ["GRE-19"],
+     "state": "parked", "where": "Where the work is now.", "next": "What comes next.", "owner": "GREP-123 / Chun",
+     "omit": {"reason": "Why it is left out.", "approved": "<Chun's exact words>"}}
+  ]
+}
+```
+
+- `id`: a short, unique name. The brief uses it.
+- `issues`: the issue codes of the stream. A sub-issue belongs to the stream of its parent issue.
+- `state`: one of `ongoing`, `waiting-on-<who>` (for example `waiting-on-chun`), `stalled`, `parked`, `handed-off` or `done`.
+- `owner`: free text. A crew thread code in it counts for the activity of the stream.
+- `omit` (optional): use it only when Chun said to leave the stream out. `approved` holds his exact words.
+
+The scripts apply these rules:
+
+- **Last activity.** The newest update of the stream's issues and sub-issues, and of the crew threads that those issues link or that `owner` names. The Captain thread does not count. A comment, move or rename by the Captain on an issue does not count, so a refresh does not make a stream look active. The event that created the issue counts. A stream with no issue and no crew thread has an unknown age.
+- **Stalled.** A stream that is not `parked`, `handed-off` or `done` and has no activity for 24 h shows as stalled, with its registry state in brackets.
+- **Checks.** The render and `verify.mjs` fail when there is no registry, when an open issue is in no stream, when a stream is missing from the page, or when a stream has `omit` without `approved`. Each error names the stream or the issue. When you get one of these errors, do not remove the stream. Ask Chun if he wants to leave it out. If he says yes, put his words in `omit.approved`.
+
 ## brief.json
 
 ```json
@@ -72,11 +100,12 @@ This procedure reads the current state of one Captain's work. It shows an action
     {"when": "Now", "where": "GitHub", "action": "Merge {pr:123}.", "why": "One or two lines.",
      "keys": ["pr:owner/repo#123"], "merge": true, "head": "first 10 of the head SHA",
      "source": {"event_id": "<newest Captain event id>", "quote": "<exact words from that event>"},
-     "cites": [{"pr": "owner/repo#123", "line": "<exact line from the PR body>"}]}
+     "cites": [{"pr": "owner/repo#123", "line": "<exact line from the PR body>"}],
+     "what": "What the step does, with no merge words. The Do cell shows it when the render holds the step."}
   ],
   "hold": {"<key>": "Why this open item has no step."},
   "notes": {"<key>": "A better reason for an item in the PRs or Audit tab."},
-  "streams": [{"name": "Stream", "line": "Short status.", "stages": ["A", "B", "C"], "at": 1}],
+  "streams": {"<stream id>": {"line": "Short status.", "stages": ["A", "B", "C"], "at": 1}},
   "next": ["What comes next with no action from Chun. Three lines or fewer."],
   "deliveries": {"delivery:<CODE>:<artifact>": {"title": "Title", "summary": "One line.", "primary": true}}
 }
@@ -87,9 +116,9 @@ Write the brief with these rules:
 - **Step 1 answers the newest Captain message.** Copy `source.event_id` from the digest. Copy `quote` word for word from that message. Put each PR body line that step 1 relies on in `cites`, word for word. Do not name a PR in the step 1 `why` unless it is in a cited line or in the digest.
 - **Order.** Put the steps that Chun can do now first. Put conditional steps after them. Each step has a real condition, a place, one action and a reason. The reason answers "do we need this?"
 - **Every open item has one home.** Each item in the `action` lane goes in the `keys` of a step or in `hold`. The render stops if an item has no home.
-- **Merge steps.** Set `merge: true`, give one PR key and the head from the digest. The render holds the step if CI is red, the head changed, or a gate is unknown.
+- **Merge steps.** Set `merge: true`, give one PR key and the head from the digest. The render holds the step if CI is red, the head changed, or a gate is unknown. Give `what` so that a held step still says what it is. A held step shows its what, its hold reason and its why.
 - **Wizards.** Put the wizard key in the step. The render prints the Mac name, the stage and the full path. Do not type a path.
-- **Streams.** Give the streams that changed or that have a step. The Streams tab draws one roadmap row for each stream. Keep a stage name short: the row prints all stage names only when they fit.
+- **Streams.** `streams` is optional and is keyed by registry stream id. A `line` replaces the registry `where` for that stream. `stages` and `at` add a roadmap row. Keep a stage name short: the row prints all stage names only when they fit. The brief cannot remove a stream from the page.
 - **Next.** A `next` line that names a crew code becomes the Until cell of that thread in the Streams tab. Other lines show under the table.
 - **Deliveries.** Mark a crew handoff `primary` when a crew thread sent it to Chun directly and it needs his attention. Primary handoffs come first in the Crew tab's handoff list, with the summary.
 - **Links.** Write `{pr:N}` or `{pr:owner/repo#N}` for a PR, and `{t:ISO}` for a time. The render adds the GitHub and Greptile links.
@@ -101,7 +130,7 @@ Write the brief with these rules:
 - `<app-tabs name="view">`: Do now, Streams, PRs, Crew and Audit. Do now is the default.
 - A row of `<app-stat>` tiles above every tab: Your steps, Merge-ready, Crew running, and Read gaps when the read has a gap.
 - **Do now:** the verdict line, the action order table (#, Do, Where), and a step picker. The panel under the picker shows the why, the gate line, the GitHub and Greptile links, and for a wizard the Mac and the full path. A held step shows its hold reason and no merge words.
-- **Streams:** a legend, then an SVG roadmap with one row per stream, then the Runs now table.
+- **Streams:** a count line (for example "20 streams: 6 stalled, 7 waiting, ..."), then the stream table (Stream, State · idle, Where) with every registry stream, stalled first. Then the roadmap for the streams that the brief gives stages, and the Runs now table. A stream omitted with Chun's approval shows in Audit with his words.
 - **PRs:** the effort PRs (4 rows at most), a link list, and an Other repos toggle for open PRs outside the effort.
 - **Crew:** the live crew threads (Thread, State, Doing from the newest report) and the open issues come first. A Show handoffs toggle, off by default, shows the crew handoffs, and inside it a Show acknowledged toggle adds the seen ones.
 - **Audit:** the held and dropped items with reasons, the closed items as counts, the coverage line and the read sources.
@@ -118,6 +147,6 @@ When Chun says "seen", the Captain adds the delivery keys to `~/.capy/drive/<DRI
 
 Run `node SKILL/tests/mutations.mjs`. To test the live run, give the snapshot and brief: `node SKILL/tests/mutations.mjs RUN/snapshot.json RUN/brief.json`.
 
-The tests cover the step-1 checks, the held merge steps, the read gaps, and the page checks in `verify.mjs`: each key placed once, only allowed tags, only documented attributes on each `app-*` element, one hidden `<div>` panel for each tab, no raw `table`, `button`, `input` or `select`, https links with a Greptile link for each GitHub link, no raw colours, existing paths, the 40 KB limit, and the 1,500-character line limit. They also check that a large crew renders under the line limit, that Doing comes from the newest report, and that the Crew tab puts threads and issues before the handoff toggle.
+The tests cover the step-1 checks, the held merge steps, the read gaps, and the page checks in `verify.mjs`: each key placed once, only allowed tags, only documented attributes on each `app-*` element, one hidden `<div>` panel for each tab, no raw `table`, `button`, `input` or `select`, https links with a Greptile link for each GitHub link, no raw colours, existing paths, the 40 KB limit, and the 1,500-character line limit. They also check the stream registry: a brief that leaves out the parked GRE-19 stream still shows it, a page without it fails, an issue in no stream fails, an omission without Chun's words fails, and an idle stream shows as stalled. They also check that a large crew renders under the line limit, that Doing comes from the newest report, and that the Crew tab puts threads and issues before the handoff toggle.
 
 To see the visual outside the chat, run `node SKILL/preview.mjs RUN/overview.html RUN/shots`. It writes `preview.html` with a stand-in for the `show_visual` frame and components, screenshots every tab at 430 and 760 px in light and dark, and fails on horizontal overflow at 320, 430 and 760 px. The stand-in is close to the frame, but it is not the frame.

@@ -35,7 +35,15 @@ export function makeFixture() {
     roster: [{id: 'jam_crew', code: 'DEMO-3', title: 'Demo crew', status: 'working', archived: false, updatedAt: at, asks: 0, prs: [], reportAt: at}],
     census: [101, 102, 104, 105].map(n => ({repo: 'acme/widgets', number: n, title: `Change ${n}`, roles: ['authored']}))
       .concat([{repo: 'acme/widgets', number: 103, title: 'Change 103', roles: ['review_requested']}, {repo: 'acme/other', number: 7, title: 'Other', roles: ['authored']}]),
-    issues: [{id: 'DEM-1', state: 'In progress', owner: '@DEMO-3', title: 'Demo issue'}],
+    issues: [{id: 'DEM-1', state: 'In progress', owner: '@DEMO-3', title: 'Demo issue', lastAt: at, threads: ['DEMO-3']},
+      {id: 'DEM-5', state: 'Todo', owner: 'unassigned', title: 'Demo sub-issue', parent: 'DEM-1', lastAt: at, threads: []},
+      {id: 'DEM-2', state: 'Waiting', owner: '@Chun Yu Lam', title: 'Quiet issue', lastAt: '2029-12-30T17:00:00Z', threads: []},
+      {id: 'DEM-4', state: 'Backlog', owner: '@Chun Yu Lam', title: 'Drift map', lastAt: '2029-12-30T17:00:00Z', threads: []}],
+    streams: {streams: [
+      {id: 'rollout', name: 'Rollout', issues: ['DEM-1'], state: 'ongoing', where: 'At 5%.', next: '10%', owner: 'DEMO-3'},
+      {id: 'capacity', name: 'Capacity', issues: [], state: 'waiting-on-chun', where: 'Wizard ready.', next: 'Run it', owner: 'Chun'},
+      {id: 'quiet', name: 'Quiet work', issues: ['DEM-2'], state: 'waiting-on-chun', where: 'Draft sent.', next: 'Reply', owner: 'Chun'},
+      {id: 'drift', name: 'Release path drift', issues: ['DEM-4'], state: 'parked', where: 'Parked by Chun.', next: 'Your call', owner: 'unowned'}]},
     gh: {
       'acme/widgets#101': gate(101),
       'acme/widgets#102': gate(102, {body: 'Moves the release path.\n\nThis reuses   the design of #90.\n'}),
@@ -61,7 +69,7 @@ export function makeFixture() {
       {when: 'When the edit lands', where: 'GitHub', action: 'Merge {pr:102}.', why: 'It moves the release path.', keys: [k(102)], merge: true},
       {when: 'When #102 is merged', where: 'Mac Mini', action: 'Run the switch wizard.', why: 'It switches the release.', keys: [`wizard:mac-mini:${wizPath}`]}],
     hold: {},
-    streams: [1, 2, 3, 4].map(i => ({name: `Stream ${i}`, line: 'Demo.', stages: ['A', 'B', 'C'], at: 1})),
+    streams: Object.fromEntries(['rollout', 'capacity', 'quiet', 'drift'].map(id => [id, {line: 'Demo.', stages: ['A', 'B', 'C'], at: 1}])),
     next: ['The crew checks the release.'],
     deliveries: {'delivery:DEMO-3:reports/DEMO-3.html': {title: 'Demo report', summary: 'A demo summary.', primary: true}}};
   return {snapshot, brief, dir};

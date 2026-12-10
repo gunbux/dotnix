@@ -36,6 +36,38 @@ export const safeWizard = (w, ops) => {
   return null;
 };
 
+export const STALL_MS = 24 * 3600e3;
+export const STREAM_STATE = /^(ongoing|stalled|parked|handed-off|done|waiting-on-[a-z0-9-]+)$/;
+const RESTING = ['parked', 'handed-off', 'done'];
+
+// Every registry stream with its last activity: the newest update of its issues (and their sub-issues)
+// and of the crew threads that those issues link or that its owner names. A stream that is not
+// parked, handed off or done and has had no activity for 24 h shows as stalled.
+export function buildStreams(s) {
+  const reg = s.streams, now = Date.parse(s.finished);
+  if (!reg || !Array.isArray(reg.streams)) return {missing: true, rows: [], unmapped: [], errors: []};
+  const issues = s.issues ?? [], crewAt = new Map((s.roster ?? []).map(t => [t.code, t.updatedAt]));
+  const errors = [];
+  const rows = reg.streams.map(x => {
+    if (!x.id || !x.name) errors.push(`stream ${x.id ?? x.name ?? '?'} needs an id and a name`);
+    if (!STREAM_STATE.test(x.state ?? '')) errors.push(`stream ${x.id} has state "${x.state}"; use ongoing, waiting-on-<who>, stalled, parked, handed-off or done`);
+    const own = issues.filter(i => (x.issues ?? []).includes(i.id) || (x.issues ?? []).includes(i.parent));
+    const crew = [...new Set([...own.flatMap(i => [...(i.threads ?? []), ...[i.owner.match(/^@([A-Z]+-\d+)$/)?.[1]]]), ...String(x.owner ?? '').match(/\b[A-Z]+-\d+\b/g) ?? []])]
+      .filter(c => c && c !== s.captain && crewAt.has(c));
+    const times = [...own.map(i => i.lastAt), ...crew.map(c => crewAt.get(c))].filter(iso).sort();
+    const lastAt = times.at(-1) ?? null;
+    const idle = lastAt ? now - Date.parse(lastAt) : null;
+    const shown = RESTING.includes(x.state) || idle == null || idle <= STALL_MS ? x.state : 'stalled';
+    return {id: x.id, name: x.name, state: x.state, shown, ...(shown !== x.state ? {was: x.state} : {}), issues: own.map(i => i.id), crew, lastAt, idle,
+      where: x.where ?? '', next: x.next ?? '', owner: x.owner ?? '', ...(x.omit ? {omit: x.omit} : {})};
+  });
+  const ids = rows.map(x => x.id);
+  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) errors.push(`stream id ${id} is used twice`);
+  const mapped = new Set(reg.streams.flatMap(x => x.issues ?? []));
+  const unmapped = issues.filter(i => !mapped.has(i.id) && !mapped.has(i.parent)).map(i => i.id);
+  return {rows, unmapped, errors};
+}
+
 export function buildLedger(s) {
   const gaps = [...(s.sourceGaps ?? [])];
   const gap = (source, reason) => gaps.push({source, reason});
@@ -128,7 +160,7 @@ export function buildLedger(s) {
     opsSource: s.mac?.opsSource ?? null, peers: s.mac?.peers ?? null, fleet: fleet ? {as_of: fleet.as_of, by_status: fleet.crew?.by_status} : null,
     newest_captain: s.newest_captain ?? null,
     bodies: Object.fromEntries(Object.entries(s.gh ?? {}).map(([k, g]) => [k, g.body ?? ''])),
-    rows: [...rows.values()], sourceKeys, gaps, lanes, reads: s.reads ?? {}};
+    rows: [...rows.values()], sourceKeys, gaps, lanes, reads: s.reads ?? {}, streams: buildStreams(s)};
 }
 
 export function digest(l) {
@@ -140,6 +172,8 @@ export function digest(l) {
     ...(r.kind === 'issue' ? {state: r.data.state, owner: r.data.owner} : {})});
   const want = ['action', 'waits', 'parked', 'work', 'reports', 'crew'];
   return {at: l.at, captain: l.captain, newest_captain: l.newest_captain, gaps: l.gaps, lanes: l.lanes,
+    streams: l.streams.missing ? 'NO REGISTRY' : {unmapped: l.streams.unmapped, errors: l.streams.errors,
+      rows: l.streams.rows.map(x => ({id: x.id, state: x.state, shown: x.shown, lastAt: x.lastAt, issues: x.issues, crew: x.crew, ...(x.omit ? {omit: x.omit} : {})}))},
     items: l.rows.filter(r => want.includes(r.lane) && !(r.kind === 'wizard' && r.lane === 'parked' && !r.data.safe)).map(brief),
     closedSince: l.rows.filter(r => r.kind === 'pr' && r.lane === 'closed' && r.data.closedAt).map(r => r.key)};
 }

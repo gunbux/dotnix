@@ -123,10 +123,10 @@ if (s1.cites?.length) {
   } else { skip++; console.log(`SKIP [${label}] wizard pin: no wizard step`); }
 }
 {
-  const [s, b] = mutate(() => {}, b => { b.streams = Array.from({length: 5}, (_, i) => ({name: `S${i}`, stages: ['a', 'b', 'c'], at: i % 4})); });
+  const [s, b] = mutate(() => {}, (b, s) => { b.streams = Object.fromEntries(s.streams.streams.map((x, i) => [x.id, {stages: ['a', 'b', 'c'], at: i % 4}])); });
   const D = parseD(run(s, b).overview);
-  assert.deepEqual(D.st.map(x => [x.n, x.s.length, x.a]), b.streams.map(x => [x.name, 3, x.at]));
-  ok('every stream in the brief becomes one roadmap row with its stages and position');
+  assert.deepEqual(D.st.map(x => [x.n, x.s.length, x.a]), s.streams.streams.map((x, i) => [x.name, 3, i % 4]));
+  ok('every stream that the brief gives stages becomes one roadmap row with its stages and position');
 }
 
 {
@@ -139,9 +139,66 @@ if (s1.cites?.length) {
   } else { skip++; console.log(`SKIP [${label}] acknowledged handoff: no delivery`); }
 }
 
-// Page checks on the rendered fragment.
 const L0 = buildLedger(fx.snapshot);
 const fails = (html, re, name, report = base.report) => { const e = checkPage(html, L0, report); assert(e.some(x => re.test(x)), `${name}: got ${JSON.stringify(e)}`); ok(name); };
+
+// The stream registry. Today's real mistake: parked drift work (GRE-19) left an overview without a word to Chun.
+{
+  const reg = fx.snapshot.streams.streams;
+  const drift = reg.find(x => x.issues?.includes('GRE-19')) ?? reg.find(x => x.state === 'parked' && x.issues?.length);
+  const issue = drift.issues[0], dropFrom = (s, id) => { s.streams.streams = s.streams.streams.filter(x => x.id !== id); };
+  const srOf = html => parseD(html).sr;
+  {
+    const [s, b] = mutate(() => {}, b => { b.streams = Object.fromEntries(Object.entries(b.streams ?? {}).filter(([id]) => id !== drift.id)); });
+    const row = srOf(run(s, b).overview).find(x => x.id === drift.id);
+    assert(row && row.s === 'parked' && row.r[1].startsWith('parked · '));
+    ok(`a brief that leaves out ${drift.id} (${issue}) still lists it as parked`);
+  }
+  const page = withD(base.overview, D => { D.sr = D.sr.filter(x => x.id !== drift.id); });
+  fails(page, new RegExp(`stream ${drift.id} .*missing from the page\\. Ask Chun`), `a page without ${drift.id} fails verify and says to ask Chun`);
+  throwsWith(() => run(...mutate(s => { dropFrom(s, drift.id); })), new RegExp(`open issue ${issue} maps to no stream.*Ask Chun`), `a registry without ${drift.id} fails: ${issue} maps to no stream`);
+  throwsWith(() => run(...mutate(s => { s.streams.streams.find(x => x.id === drift.id).omit = {reason: 'Parked.'}; })), new RegExp(`stream ${drift.id} .*omitted without omit.approved\\. Ask Chun`), `omitting ${drift.id} without Chun's words fails`);
+  {
+    const [s, b] = mutate(s => { s.streams.streams.find(x => x.id === drift.id).omit = {reason: 'Parked.', approved: 'Leave drift out until January.'}; });
+    const r = run(s, b), D = parseD(r.overview);
+    assert(!D.sr.some(x => x.id === drift.id) && D.so.some(x => x.id === drift.id) && r.overview.includes('Leave drift out until January.'));
+    assert(checkPage(withD(r.overview, D => { delete D.so; }), buildLedger(s), r.report).some(e => new RegExp(`stream ${drift.id} .*missing from the page; list it in Audit`).test(e)));
+    ok('an omission with Chun\'s words moves the stream to Audit with his quote');
+  }
+  fails(withD(base.overview, D => { D.sr.find(x => x.id === drift.id).s = 'ongoing'; }), new RegExp(`stream ${drift.id} shows "ongoing"`), 'a page that misstates a stream state fails verify');
+  throwsWith(() => run(...mutate(s => { s.streams = null; })), /no stream registry/, 'a missing registry fails the render');
+  throwsWith(() => run(...mutate(() => {}, b => { b.streams = [{name: 'x', stages: ['a', 'b'], at: 0}]; })), /brief\.streams is a list/, 'the old brief.streams list fails the render');
+  {
+    const at = Date.parse(fx.snapshot.finished), s0 = fx.snapshot;
+    const [s, b] = mutate(s => {
+      const live = s.streams.streams.find(x => !['parked', 'done', 'handed-off'].includes(x.state) && x.issues?.length);
+      live.state = 'ongoing'; live.owner = '';
+      for (const i of s.issues) if (live.issues.includes(i.id) || live.issues.includes(i.parent)) { i.lastAt = new Date(at - 25 * 3600e3).toISOString(); i.threads = []; i.owner = 'unassigned'; }
+      s.streams.streams.find(x => x.id === drift.id).state = 'parked';
+      for (const i of s.issues) if (drift.issues.includes(i.id)) i.lastAt = new Date(at - 30 * 864e5).toISOString();
+      s.liveId = live.id;
+    });
+    const sr = srOf(run(s, b).overview);
+    assert.equal(sr.find(x => x.id === s.liveId).s, 'stalled');
+    assert.equal(sr.find(x => x.id === s.liveId).r[1], 'stalled (was ongoing) · 25h');
+    assert.equal(sr.find(x => x.id === drift.id).s, 'parked');
+    assert.equal(sr[0].s, 'stalled');
+    ok('an ongoing stream idle 25 h shows as stalled and sorts first; a parked stream stays parked');
+  }
+  {
+    const sub = fx.snapshot.issues.find(i => i.parent);
+    if (sub) { assert(!buildLedger(fx.snapshot).streams.unmapped.includes(sub.id)); ok('a sub-issue maps to a stream through its parent'); }
+    else { skip++; console.log(`SKIP [${label}] sub-issue: none open`); }
+  }
+}
+if (mergeIdx >= 0) {
+  const [s, b] = mutate(s => { s.gh[mergeId].ci = 'FAILURE'; }, b => { b.steps[mergeIdx].what = 'Land the release change'; });
+  const r = run(s, b), D = parseD(r.overview), row = attrRows(r.overview, 't-do')[mergeIdx];
+  assert(row[1].startsWith('Held, do not act yet: Land the release change (') && D.s[mergeIdx].h && D.s[mergeIdx].y);
+  ok('a held step shows its what, its hold reason and its why');
+}
+
+// Page checks on the rendered fragment.
 {
   const page = withD(base.overview, D => { D.c.i.splice(0, 1); });
   fails(page, /omits/, 'a page that drops a key fails verify');

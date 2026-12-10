@@ -88,7 +88,8 @@ export function render(ledger, brief) {
     if (h) held.push({step: i + 1, keys, reason: h});
     const o = {};
     if (keys.length) o.k = keys;
-    if (h) o.h = h; else o.y = txt(s.why);
+    if (h) o.h = h;
+    o.y = txt(s.why);
     if (s.merge && !h) o.m = 1;
     const g = prs.filter(r => r.data.gate).map(gateLine);
     if (g.length) o.q = g;
@@ -96,8 +97,8 @@ export function render(ledger, brief) {
     if (ids.length) o.i = ids;
     const w = wiz.map(r => ({m: macName(r.data.host), s: `${r.data.stages_done}/${r.data.stages_total} stages done · next: ${r.data.next_stage ?? 'unverified'}`, p: r.data.path}));
     if (w.length) o.w = w;
-    return {o, row: [String(i + 1), h ? `Held, do not act yet: ${h}.` : `${txt(s.when)}: ${txt(s.action)}`, txt(s.where)],
-      label: `${i + 1} · ${h ? 'Held' : cut(txt(s.action))}`};
+    return {o, row: [String(i + 1), h ? `Held, do not act yet: ${s.what ? txt(s.what) + ' ' : ''}(${h}).` : `${txt(s.when)}: ${txt(s.action)}`, txt(s.where)],
+      label: `${i + 1} · ${h ? (s.what ? 'Held: ' + cut(txt(s.what), 28) : 'Held') : cut(txt(s.action), 34)}`};
   });
   const merges = steps.filter(x => x.o.m);
   const stepOf = new Map(steps.flatMap((x, i) => (x.o.k ?? []).map(k => [k, i + 1])));
@@ -166,7 +167,19 @@ export function render(ledger, brief) {
   const unplaced = ledger.rows.filter(r => !placed.has(r.key));
   if (unplaced.length) throw Error('render left items unplaced: ' + unplaced.map(r => r.key).join(', '));
 
-  const D = {r: repo0, s: steps.map(x => x.o), st: (brief.streams ?? []).map(s => ({n: s.name, l: txt(s.line ?? ''), s: s.stages, a: s.at})),
+  const reg = ledger.streams.rows, bs = brief.streams ?? {};
+  const ORDER = ['stalled', 'waiting', 'ongoing', 'parked', 'handed-off', 'done'];
+  const rank = x => ORDER.indexOf(x.shown.startsWith('waiting-on-') ? 'waiting' : x.shown);
+  const stateText = x => { const f = s => s.replace(/^waiting-on-(.)/, (_, c) => 'waiting on ' + c.toUpperCase()).replace('handed-off', 'handed off'); return x.was ? `stalled (was ${f(x.was)})` : f(x.shown); };
+  const idleText = ms => ms == null ? 'unknown' : ms < 3600e3 ? Math.max(1, Math.round(ms / 60e3)) + 'm' : ms < 48 * 3600e3 ? Math.round(ms / 3600e3) + 'h' : Math.round(ms / 864e5) + 'd';
+  const listed = reg.filter(x => !x.omit).sort((a, b) => rank(a) - rank(b) || (b.idle ?? -1) - (a.idle ?? -1));
+  const sr = listed.map(x => ({id: x.id, s: x.shown, r: [x.name, `${stateText(x)} · ${idleText(x.idle)}`, txt([bs[x.id]?.line ?? x.where, x.next && x.next !== '-' ? `Next: ${x.next}` : ''].filter(Boolean).join(' '))]}));
+  const so = reg.filter(x => x.omit).map(x => ({id: x.id, r: [x.name, `${x.omit.reason ?? 'no reason'} (you said: “${x.omit.approved ?? ''}”)`]}));
+  const tally = ORDER.map(o => [o, listed.filter(x => rank(x) === ORDER.indexOf(o)).length]).filter(([, n]) => n).map(([o, n]) => `${n} ${o.replace('-', ' ')}`).join(', ');
+  const streamLine = `${plural(reg.length, 'stream')}: ${tally}${so.length ? `, ${so.length} omitted with your approval` : ''}. Stalled means no issue or crew activity for 24 h.`;
+  const stalled = listed.filter(x => x.shown === 'stalled');
+  const D = {r: repo0, s: steps.map(x => x.o), sr, ...(so.length ? {so} : {}),
+    st: reg.filter(x => bs[x.id]?.stages).map(x => ({n: x.name, l: txt(bs[x.id].line ?? ''), s: bs[x.id].stages, a: bs[x.id].at})),
     c: list(crew), pr: effort, out: others, dl: list(deliveries), dp, is: list(issues), x: dropped, done};
   const size = o => keysOf(o).length;
 
@@ -206,8 +219,10 @@ export function render(ledger, brief) {
       `<app-select name="step" label="Step" options='${attr(steps.map((x, i) => ({value: String(i + 1), label: x.label})))}' value="1"></app-select>`,
       '<ul id="dt"></ul>'),
     panel('Streams',
-      `<app-legend items='${attr([{label: 'Done', color: 3}, {label: 'Now', color: 1}, {label: 'Next', color: 5}])}'></app-legend>`,
-      '<svg id="road" width="100%" height="0" role="img" aria-label="Stream stages"></svg>',
+      `<p class="o">${para(esc(streamLine))}</p>`,
+      table('t-st', ['Stream', 'State · idle', 'Where']),
+      ...(D.st.length ? [`<app-legend items='${attr([{label: 'Done', color: 3}, {label: 'Now', color: 1}, {label: 'Next', color: 5}])}'></app-legend>`,
+        '<svg id="road" width="100%" height="0" role="img" aria-label="Stream stages"></svg>'] : []),
       table('t-run', ['Thread', 'Doing', 'Until']),
       looseNext.length ? `<p class="o m">${para(`Next, no action from you: ${esc(looseNext.join(' '))}`)}</p>` : ''),
     panel('PRs',
@@ -226,6 +241,7 @@ export function render(ledger, brief) {
       '</div>'),
     panel('Audit',
       table('t-x', ['Item', 'Why']),
+      so.length ? `<p class="o"><b>Streams left out with your approval:</b> ${para(esc(so.map(x => x.r.join(': ')).join('; ')))}</p>` : '',
       '<ul id="l-x" class="l"></ul>',
       `<p class="o">${para(esc(coverage))}</p>`,
       `<p class="o m">${para(esc(sources))}</p>`,
@@ -240,6 +256,7 @@ export function render(ledger, brief) {
   if (pageErrors.length) throw Error('page failed verify:\n' + pageErrors.join('\n'));
   const s1 = brief.steps?.[0];
   const chat = [`**Merge-ready: ${merges.length ? plural(merges.length, 'PR') : 'none'}.** ${txt(brief.verdict)}`,
+    `${streamLine}${stalled.length ? ` Stalled: ${stalled.map(x => x.name).join('; ')}.` : ''}`,
     s1 ? `First: ${txt(s1.action)}${held.some(h => h.step === 1) ? ' (held: see the overview)' : ''}` : 'No action is due.',
     gaps.length ? `Partial read: ${plural(gaps.length, 'gap')}, listed in Audit.` : null].filter(Boolean).join('\n') + '\n';
   return {overview, chat, report};
@@ -252,8 +269,10 @@ K=(o,p='')=>{p+=o.g??'';return[...[].concat(o.k??[]).map(k=>p+k),...(o.c??[]).fl
 I=o=>(o.i??[]).map(x=>({...x,K:K(x,o.g)})),C=I(D.c),id=x=>x.K[0].split(':')[1],
 S=k=>k.startsWith('pr:')?k.slice(3).replace(D.r+'#','#').replace(/^[^/]+\//,''):k.split(/[/:]/).pop().replace(/\.sh$/,''),
 L=i=>{const[r,n]=i.split('#');return'<li>'+E(S('pr:'+i))+' <a href="https://github.com/'+E(r)+'/pull/'+n+'">GitHub</a> · <a href="https://app.greptile.com/'+E(r)+'/pull/'+n+'">Greptile</a></li>'},
-R=(i,a)=>{const e=$(i),n=e.cloneNode();n.setAttribute('rows',JSON.stringify(a));e.replaceWith(n)};
+B=c=>String(c).replace(/([/_.-])(?=\S)/g,'$1\u200b').replace(/[^\s\u200b]{10}(?=[^\s\u200b])/g,'$&\u200b'),
+R=(i,a)=>{const e=$(i),n=e.cloneNode();n.setAttribute('rows',JSON.stringify(a.map(r=>r.map(B))));e.replaceWith(n)};
 const fill=()=>{const a=!!st().acked,o=new Map();
+R('t-st',D.sr.map(x=>x.r));
 R('t-run',C.filter(x=>x.s!=='idle'||x.u).map(x=>[id(x),x.d,x.u??x.s+', updated '+x.at]));
 R('t-crew',C.map(x=>[id(x),x.s+' · '+x.at,x.d]));
 R('t-pr',D.pr.slice(0,4).map(p=>p.r));$('l-pr').innerHTML=D.pr.map(p=>L(p.i??p.k.slice(3))).join('');
@@ -264,14 +283,14 @@ R('t-is',I(D.is).map(x=>[id(x),...x.r]));
 R('t-x',D.x.map(x=>x.l?[x.r[0],x.r[1]+': '+K(x).map(S).join(' ')]:x.r));
 $('l-x').innerHTML=D.x.flatMap(x=>K(x)).filter(k=>k.startsWith('pr:')).map(k=>L(k.slice(3))).join('')};
 const step=()=>{const s=D.s[(+st().step||1)-1];if(!s)return;
-let h=s.h?'<li class="wn"><b>Held, do not act yet:</b> '+E(s.h)+'</li>':'<li><b>Why:</b> '+E(s.y)+'</li>';
+let h=(s.h?'<li class="wn"><b>Held, do not act yet:</b> '+E(s.h)+'</li>':'')+'<li><b>Why:</b> '+E(s.y)+'</li>';
 for(const g of s.q??[])h+='<li><code>'+E(g)+'</code></li>';
 for(const i of s.i??[])h+=L(i);
 for(const w of s.w??[])h+='<li>'+E(w.m+' · '+w.s)+'<pre>'+E(w.p)+'</pre></li>';
 $('dt').innerHTML=h};
 const wrap=(t,n)=>{const o=[''];for(const w of t.split(' ')){if(o.at(-1)&&(o.at(-1)+' '+w).length>n)o.push(w);else o[o.length-1]=(o.at(-1)+' '+w).trim()}
 return o.length>2?[o[0],o[1].slice(0,n-1)+'…']:o.filter(Boolean)};
-const road=()=>{const v=V(),s=$('road');if(!v||s.parentElement.hidden)return;
+const road=()=>{const v=V(),s=$('road');if(!v||!s||s.parentElement.hidden)return;
 const w=Math.max(280,s.clientWidth||document.body.clientWidth),cw=6.6;let y=0,m='';
 D.st.forEach((t,r)=>{const n=t.s.length,dx=(w-16)/Math.max(1,n-1),X=j=>8+j*dx,cy=y+30,all=Math.max(...t.s.map(x=>x.length))*cw+8<=dx;
 const tx=(x,y,c,b)=>{const h=c.length*cw/2;return'<text'+(b?' class="n"':'')+' x="'+Math.min(Math.max(x,h),w-h)+'" y="'+y+'" text-anchor="middle">'+E(c)+'</text>'};

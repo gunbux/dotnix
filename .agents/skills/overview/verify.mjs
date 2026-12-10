@@ -58,9 +58,24 @@ export function checkBrief(ledger, brief) {
   for (const k of Object.keys(brief.notes ?? {})) if (!rows.has(k)) errors.push(`notes names unknown key ${k}`);
   for (const r of ledger.rows) if (r.lane === 'action' && !used.has(r.key)) errors.push(`unplaced action item ${r.key}: put it in a step or in hold`);
   if ((brief.next ?? []).length > LIMITS.briefNext) errors.push(`next holds over ${LIMITS.briefNext} lines`);
-  (brief.streams ?? []).forEach((s, i) => {
-    if (!s.name || !Array.isArray(s.stages) || s.stages.length < 2 || !Number.isInteger(s.at) || s.at < 0 || s.at > s.stages.length) errors.push(`stream ${i + 1} needs name, 2+ stages and an integer at`);
-  });
+  errors.push(...checkStreams(ledger));
+  const reg = new Set((ledger.streams?.rows ?? []).map(x => x.id));
+  if (Array.isArray(brief.streams)) errors.push('brief.streams is a list; key it by registry stream id: {"<id>": {"line", "stages", "at"}}');
+  else for (const [id, s] of Object.entries(brief.streams ?? {})) {
+    if (!reg.has(id)) errors.push(`brief.streams names ${id}, which is not in streams.json`);
+    if (s.stages && (!Array.isArray(s.stages) || s.stages.length < 2 || !Number.isInteger(s.at) || s.at < 0 || s.at > s.stages.length)) errors.push(`brief stream ${id} needs 2+ stages and an integer at`);
+  }
+  return errors;
+}
+
+const ASK = 'Ask Chun before you leave it out';
+// The stream registry: every open issue maps to a stream, and a stream leaves the page only with Chun's words.
+export function checkStreams(ledger) {
+  const s = ledger.streams;
+  if (!s || s.missing) return [`no stream registry at ${ledger.drive}/streams.json: create it with every stream of work`];
+  const errors = [...s.errors];
+  for (const id of s.unmapped) errors.push(`open issue ${id} maps to no stream: add it to the issues of a stream in streams.json. ${ASK} with omit.approved.`);
+  for (const x of s.rows) if (x.omit && !norm(x.omit.approved)) errors.push(`stream ${x.id} (${x.name}) is omitted without omit.approved. ${ASK}, and put his words in omit.approved.`);
   return errors;
 }
 
@@ -115,6 +130,16 @@ export function checkPage(html, ledger, report) {
   const want = new Set(ledger.sourceKeys);
   for (const k of want) if (!counts.has(k)) errors.push(`page omits ${k}`);
   for (const [k, n] of counts) { if (!want.has(k)) errors.push(`page shows unknown key ${k}`); else if (n > 1) errors.push(`page shows ${k} ${n} times`); }
+
+  const shown = new Map((D.sr ?? []).map(x => [x.id, x]));
+  const omitted = new Set((D.so ?? []).map(x => x.id));
+  for (const x of ledger.streams?.rows ?? []) {
+    const ok = norm(x.omit?.approved);
+    if (ok && !omitted.has(x.id) && !shown.has(x.id)) errors.push(`stream ${x.id} (${x.name}) is missing from the page; list it in Audit as omitted`);
+    else if (!ok && !shown.has(x.id)) errors.push(`stream ${x.id} (${x.name}) is missing from the page. ${ASK}, and put his words in omit.approved.`);
+    else if (!ok && shown.get(x.id).s !== x.shown) errors.push(`stream ${x.id} shows "${shown.get(x.id).s}", but its state is "${x.shown}"`);
+  }
+  for (const id of shown.keys()) if (!(ledger.streams?.rows ?? []).some(x => x.id === id)) errors.push(`page shows stream ${id}, which is not in streams.json`);
 
   const doTable = html.match(/<app-table id="t-do"[^>]*>/)?.[0] ?? '';
   const doRows = attrJson(doTable, 'rows') ?? [];

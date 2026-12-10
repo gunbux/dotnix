@@ -58,12 +58,14 @@ const issuesP = (async () => {
     const r = await read('Captain issues', () => tools.issue.read({captain, status: 'open', ...(cursor ? {cursor} : {})}));
     if (!r) break;
     const lines = String(r.text ?? '').split('\n');
-    for (const line of lines.filter(s => s.startsWith('- '))) {
-      const seg = line.slice(2).split(' · ').map(x => x.trim());
+    let top = null;
+    for (const line of lines.filter(s => /^\s*- /.test(s))) {
+      const sub = /^\s+- /.test(line), seg = line.replace(/^\s*- /, '').split(' · ').map(x => x.trim());
       if (!/^[A-Z]+-\d+$/.test(seg[0]) || seg.length < 3) { gap('Captain issues', 'Issue row did not match the list schema.'); continue; }
+      if (!sub) top = seg[0];
       const extra = seg.slice(2), owner = extra.find(x => /^@|^unassigned$/.test(x)) ?? 'unassigned';
-      const title = extra.filter(x => x !== owner && !/^labels:/.test(x) && !/^(urgent|high|normal|low)$/.test(x)).sort((a, b) => b.length - a.length)[0] ?? '';
-      rows.push({id: seg[0], state: seg[1], owner, title});
+      const title = extra.filter(x => x !== owner && !/^labels:/.test(x) && !/^(urgent|high|normal|low)$/.test(x) && !/sub-issues|^\d+[mhdw]$/.test(x)).sort((a, b) => b.length - a.length)[0] ?? '';
+      rows.push({id: seg[0], state: seg[1], owner, title, ...(sub && top ? {parent: top} : {})});
     }
     cursor = lines.find(x => /^next cursor:/i.test(x))?.split(':').slice(1).join(':').trim();
     if (cursor && seen.has(cursor)) { gap('Captain issues', 'Repeated cursor.'); break; }
@@ -71,7 +73,26 @@ const issuesP = (async () => {
   } while (cursor);
   return rows;
 })();
-const [mac, fleet, root, roster, issues] = await Promise.all([macP, fleetP, rootP, rosterP, issuesP]);
+// A Capy event id ends in a ULID; its first 10 characters are the event time in ms.
+const ulidAt = id => { const u = String(id).split('_').pop().slice(0, 10).toUpperCase(), A = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  if (!/^[0-9A-HJKMNP-TV-Z]{10}$/.test(u)) return null; return new Date([...u].reduce((n, c) => n * 32 + A.indexOf(c), 0)).toISOString(); };
+// Each open issue's newest timeline event and its linked threads, for stream activity. The Captain's own
+// comments, moves and renames do not count as activity on the work, except the event that created the issue.
+const issueDetail = async i => {
+  const r = await read('issue detail', () => tools.issue.read({issue: i.id}));
+  const t = String(r?.text ?? '');
+  const tl = [...(t.split(/\nTimeline, newest first:\n/)[1] ?? '').matchAll(/^\[([a-z]+_[0-9A-Z]+)\] (\S+?)(,| )(.*)$/gm)];
+  const first = (tl.find(m => m[2] !== captain || /^created the issue/.test(m[4])) ?? tl.at(-1))?.[1];
+  const th = t.split(/\nThreads:\n/)[1]?.split(/\n\n|\nTimeline/)[0] ?? '';
+  const lastAt = first ? ulidAt(first) : null;
+  if (!lastAt) gap(i.id, 'Last update time unreadable.');
+  return {...i, lastAt, threads: [...th.matchAll(/^- ([A-Z]+-\d+)/gm)].map(m => m[1])};
+};
+const streamsPath = '$HOME/.capy/drive/' + drive + '/streams.json';
+const streamsP = read('stream registry', () => macRead('[ -f "' + streamsPath + '" ] || { echo "no stream registry at ' + streamsPath + '" >&2; exit 3; }; jq -c . "' + streamsPath + '"', 'Read the stream registry'));
+const [mac, fleet, root, roster, issueRows, streams] = await Promise.all([macP, fleetP, rootP, rosterP, issuesP, streamsP]);
+const issues = [];
+for (let i = 0; i < issueRows.length; i += 6) issues.push(...await Promise.all(issueRows.slice(i, i + 6).map(issueDetail)));
 const cut = s => (s ?? '').length > 1500 ? s.slice(0, 1500) + ' […]' : (s ?? '');
 const compact = x => ({id: x.id, at: x.createdAt, source: x.source, sender: x.sender?.id ?? null,
   human: x.source === 'user' && !x.sender && Boolean(x.clientKey || x.authorName), text: cut(x.text),
@@ -172,4 +193,4 @@ const files = refPaths.length ? await read('report paths', () => macRead(
   'Check delivered report paths')) : [];
 return {schema: 1, started, finished: new Date().toISOString(), since, captain, drive, workRepos, mac, fleet, newest_captain, capThread,
   roster: roster.map(t => ({id: t.id, code: t.code, title: t.title, status: t.status, archived: t.status === 'archived' || Boolean(t.archived), updatedAt: t.last_activity_at, asks: t.open_asks_count ?? 0, prs: t.open_pull_requests ?? [], reportAt: t.last_report?.at ?? null})),
-  census: [...census.values()], issues, gh, crew, files, sourceGaps, reads};
+  census: [...census.values()], issues, streams, gh, crew, files, sourceGaps, reads};
