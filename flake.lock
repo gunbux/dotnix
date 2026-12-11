@@ -181,16 +181,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1796673309,
-        "narHash": "sha256-C1Fw0IzGa1R461ib0y6kDDyHyZC0TXWeonJ+DKSWMB8=",
+        "lastModified": 1796956193,
+        "narHash": "sha256-Je5OBRafjyVQspQtQP07CatAWJEPwJsgupR/o8SeZ/E=",
         "owner": "anomalyco",
         "repo": "hex",
-        "rev": "741c789db9829fbb236165d62dd15eb4e268049c",
+        "rev": "48df8ee66f84a9aff86f8dfecb386b3daf4fd06c",
         "type": "github"
       },
       "original": {
         "owner": "anomalyco",
-        "ref": "v3.7.0",
+        "ref": "v3.8.1",
         "repo": "hex",
         "type": "github"
       }
@@ -265,11 +265,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1796892309,
-        "narHash": "sha256-wXvZDH4OY4dFYOuGhD0nlzorXDypJL15cLWxl8DyA7U=",
+        "lastModified": 1796993132,
+        "narHash": "sha256-Y/M9Gz/HSZfmsW3wlGARfJe+W9x+XY3osBjzOyGcAtw=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "e641f80b4ed274d2eafaadef87d9fa8590edd6a0",
+        "rev": "2bc8d3a15ef31587a65e7e3804a087eac103b169",
         "type": "github"
       },
       "original": {
@@ -523,11 +523,11 @@
     },
     "nixpkgs_7": {
       "locked": {
-        "lastModified": 1796541329,
-        "narHash": "sha256-MUOpxIfAgUwK21CCfOOVW5fUuVQZp0NF0aIqd5iCPYA=",
+        "lastModified": 1796840808,
+        "narHash": "sha256-CiN1yJeCXmymj87irCF6TEvUCqZU7dRwN0C91bQ5t/Y=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
+        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
         "type": "github"
       },
       "original": {
@@ -641,11 +641,11 @@
     "planetscale-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1796910795,
-        "narHash": "sha256-4d5VV4mXWR8NjH1LDuJ9VJO/FO6MCU3ew3qvXio8g6U=",
+        "lastModified": 1796997293,
+        "narHash": "sha256-jPdYeIWgoeBGrd62uEa21vi7NsSyT9OiMyOoCvsTyvk=",
         "owner": "planetscale",
         "repo": "skills",
-        "rev": "9f3dfc9396127f0aa57310d46c0d353490c451f4",
+        "rev": "89312de6736e319c52c07dc1e6d8b660bc8c9ee9",
         "type": "github"
       },
       "original": {
@@ -794,11 +794,11 @@
         "nixpkgs": "nixpkgs_9"
       },
       "locked": {
-        "lastModified": 1796912604,
-        "narHash": "sha256-gynJGCs4lnjbCPnFVV9POZAI87OgrDElg3rI4C6H7zg=",
+        "lastModified": 1796990267,
+        "narHash": "sha256-YPPOTs4FocTMPLta/IAMNIKxwPGHg2TJ+ebWK+jJGnA=",
         "owner": "0xc000022070",
         "repo": "zen-browser-flake",
-        "rev": "5232fa8576de46590d681a7ade3e4c9140b7b136",
+        "rev": "3185a61674133a307b2516f6293dde4d3a91ccd2",
         "type": "github"
       },
       "original": {
