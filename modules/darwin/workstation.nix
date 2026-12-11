@@ -24,6 +24,7 @@
     # Window automation (PaperWM is configured through Home Manager)
     "hammerspoon"
     "codexbar" # Native Claude and Codex usage menu
+    "raycast" # Launcher; configured in modules/home/raycast.nix
 
     # Editors / Terminals
     "cursor"

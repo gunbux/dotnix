@@ -1,7 +1,10 @@
 # macOS-specific home configuration
 # Desktop services live here; other GUI apps use the host's Homebrew casks.
 {pkgs, ...}: {
-  imports = [./darwin-desktop.nix];
+  imports = [
+    ./darwin-desktop.nix
+    ./raycast.nix
+  ];
 
   # No Homebrew cask exists; the Nix package is the signed release bundle
   # (modules/home/capy.nix).
