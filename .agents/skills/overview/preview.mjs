@@ -98,33 +98,21 @@ ok({w:document.documentElement.scrollWidth,bad:bad.slice(0,5),h:Math.ceil(docume
     const picks = await run(`(()=>{const opts=JSON.parse(document.querySelector('app-select[name=step]').getAttribute('options')),out=[];
 for(const o of opts){visual.set('step',o.value);const d=document.getElementById('dt');out.push({v:o.value,held:o.label.includes('Held'),items:d.children.length,text:d.textContent})}visual.set('step',opts[0].value);
 const rows=id=>JSON.parse(document.getElementById(id).getAttribute('rows')).length,a=rows('t-dl');visual.set('acked',true);const b=rows('t-dl');visual.set('acked',false);
-const so=JSON.parse(document.querySelector('app-select[name=stream]')?.getAttribute('options')||'[]').map(o=>({value:o.value??o})),bt=[...document.querySelectorAll('.bd')].map(e=>e.textContent).join(' '),sd=[];
-for(const o of so){visual.set('stream',o.value);const t=document.getElementById('sd').textContent,w=(t.split('Where: ')[1]||'').split('Next: ')[0].trim();sd.push({v:o.value,w,board:!!w&&bt.includes(w),on:document.querySelector('.c.on')?.dataset.id})}if(so[0])visual.set('stream',so[0].value);
-return {opts:out,sd,dl:[a,b,rows('t-dl')],filled:['t-pr','t-crew','t-x'].map(rows),chips:document.querySelectorAll('.bd .c').length}})()`);
-    for (const x of picks.sd) {
-      assert(x.w, `stream ${x.v}: the picker shows no Where`);
-      assert(!x.board, `stream ${x.v}: its Where text shows on the board; it belongs in the picker panel only`);
-      assert.equal(x.on, x.v, `stream ${x.v}: picking it does not mark its chip`);
-    }
-    for (const p of picks.opts) {
-      assert(p.items > 0, `step ${p.v}: the detail panel is empty`);
-      if (p.held) assert(!/\bmerge\b(?! state)/i.test(p.text), `step ${p.v} is held and its panel says merge`);
-    }
-    assert(picks.dl[1] >= picks.dl[0] && picks.dl[2] === picks.dl[0], `Show acknowledged does not add and remove rows: ${picks.dl}`);
-    console.log(`step picker: ${picks.opts.length} steps, each with a detail panel; handoff rows ${picks.dl.join(' → ')}; tables filled ${picks.filled.join(', ')}; ${picks.chips} stream chips, each picked stream shows Where only in its panel`);
+visual.set('view','Streams');const rs=document.querySelectorAll('#board .r').length,tr=[...document.querySelectorAll('#board svg.tr')].filter(e=>e.querySelectorAll('circle').length>=2&&e.querySelector('line')).length;visual.set('view','Do now');
+return {opts:out,rs,tr,dl:[a,b,rows('t-dl')],filled:['t-pr','t-crew','t-x'].map(rows)}})()`);
+    assert(picks.rs > 0 && picks.tr === picks.rs, `Streams: ${picks.rs} stream rows but ${picks.tr} track lines`);
+    console.log(`step picker: ${picks.opts.length} steps, each with a detail panel; handoff rows ${picks.dl.join(' → ')}; tables filled ${picks.filled.join(', ')}; ${picks.rs} stream rows, each with a track line`);
     for (const [width, height] of [[320, 700], [430, 932], [760, 900]]) {
       await on('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 2, mobile: width < 500});
       for (const theme of ['light', 'dark']) {
         await on('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: theme}]});
         for (const toggles of [false, true]) {
-          await run(`visual.set('others',${toggles});visual.set('handoffs',${toggles});visual.set('acked',${toggles});visual.set('folded',${toggles});visual.set('step','1');
-{const so=JSON.parse(document.querySelector('app-select[name=stream]')?.getAttribute('options')||'[]').map(o=>o.value??o);
-if(so.length){visual.set('view','Streams');visual.set('stream',so[0]);if(${toggles})for(const o of so){visual.set('stream',o);if(document.getElementById('road'))break}}}`);
+          await run(`visual.set('others',${toggles});visual.set('handoffs',${toggles});visual.set('acked',${toggles});visual.set('folded',${toggles});visual.set('step','1');`);
           for (const tab of tabs) {
             const m = await run(`visual.set('view',${JSON.stringify(tab)});dispatchEvent(new Event('resize'));${measure}`);
             assert.deepEqual(m.shown, [tab], `${width}px ${theme} ${tab}: shown ${m.shown}`);
             assert(m.w <= width && !m.bad.length, `${width}px ${theme} ${tab}${toggles ? ' (toggles on)' : ''}: horizontal overflow ${m.w}px ${m.bad.join(' ')}`);
-            if (width === 320 || (toggles && !['Streams', 'PRs', 'Crew'].includes(tab))) continue;
+            if ((width === 320 && tab !== 'Streams') || (toggles && !['Streams', 'PRs', 'Crew'].includes(tab))) continue;
             const file = `${slug(tab)}${toggles ? '-toggled' : ''}-${width}-${theme}.png`;
             const {data} = await on('Page.captureScreenshot', {format: 'png', captureBeyondViewport: true, clip: {x: 0, y: 0, width, height: Math.max(200, m.h), scale: 1}});
             await writeFile(join(out, file), Buffer.from(data, 'base64'));

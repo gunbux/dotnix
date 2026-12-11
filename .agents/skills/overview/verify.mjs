@@ -154,9 +154,10 @@ export function checkPage(html, ledger, report) {
   }
   for (const id of shown.keys()) if (!(ledger.streams?.rows ?? []).some(x => x.id === id)) errors.push(`page shows stream ${id}, which is not in streams.json`);
   const streamsPanel = html.match(/<div[^>]* data-tab="Streams"[^>]*>([\s\S]*?)\n<\/div>\n(?:<div[^>]* data-tab=|<script>)/)?.[1] ?? '';
-  if (/<app-table\b/.test(streamsPanel)) errors.push('the Streams tab holds an app-table; streams show as chips on the board, and where and next show only for the picked stream');
+  if (/<app-table\b/.test(streamsPanel)) errors.push('the Streams tab holds an app-table; each stream is a row with its track line, not a table row');
   for (const x of D.sr ?? []) {
-    if (x.r) errors.push(`stream ${x.id} carries table row text (r); the board takes n, i, o and the picker takes w and x`);
+    if (x.r) errors.push(`stream ${x.id} carries table row text (r); a stream row takes n, i, o, t, a, x and w`);
+    if (!['handed-off', 'done'].includes(x.s) && !(Array.isArray(x.t) && x.t.length >= 2)) errors.push(`page stream ${x.id} (${x.n}) has no track line; every stream that is not handed off or done shows its stages`);
     for (const [f, k] of [['name', 'n'], ['owner', 'o'], ['where', 'w'], ['next', 'x']]) if (String(x[k] ?? '').length > STREAM_LIMITS[f]) errors.push(over(`page stream ${x.id}`, f, String(x[k]), STREAM_LIMITS[f]));
   }
 

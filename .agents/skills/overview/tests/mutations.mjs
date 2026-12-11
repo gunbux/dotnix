@@ -206,9 +206,17 @@ const fails = (html, re, name, report = base.report) => { const e = checkPage(ht
   throwsWith(() => run(...mutate(() => {}, b => { b.streams = {[reg0.id]: {line: 'x'.repeat(STREAM_LIMITS.line + 1)}}; })), new RegExp(`brief\\.streams\\.${reg0.id}: line is ${STREAM_LIMITS.line + 1} characters, over the ${STREAM_LIMITS.line}`), 'a brief stream line over the cap fails the render');
   throwsWith(() => run(...mutate(() => {}, b => { b.streams = {[reg0.id]: {stages: ['Placeholder half', 'Done'], at: 0}}; })), /stage "Placeholder half" is 16 characters, over the 12-character limit/, 'a stage name over the cap fails the render');
   const panel = base.overview.slice(base.overview.indexOf('data-tab="Streams"'), base.overview.indexOf('data-tab="PRs"'));
-  assert(!/<app-table/.test(panel) && /<div id="board"/.test(panel) && /<app-select name="stream"/.test(panel));
-  assert(fx.snapshot.streams.streams.every(x => !x.where || !panel.includes(x.where)));
-  ok('the Streams tab is a board and a stream picker: no table, and no where text in the markup');
+  assert(!/<app-table/.test(panel) && /<div id="board"/.test(panel) && !/<app-select/.test(panel));
+  const rows = parseD(base.overview).sr.filter(x => !['handed-off', 'done'].includes(x.s));
+  assert(rows.length && rows.every(x => x.t.length >= 2 && Number.isInteger(x.a)));
+  ok('the Streams tab is a board with no table and no picker, and every stream not handed off or done has a track line');
+  {
+    const D = parseD(run(...mutate(() => {}, b => { delete b.streams; })).overview);
+    const live = D.sr.filter(x => !['handed-off', 'done'].includes(x.s));
+    assert(live.length && live.every(x => x.t.length === 3 && x.t[0] === 'Started' && x.t[2] === 'Done' && x.a === 1));
+    ok('with no brief stages, every stream not handed off or done gets the Started, lane, Done track');
+  }
+  fails(withD(base.overview, D => { delete D.sr.find(x => x.id === rows[0].id).t; }), new RegExp(`page stream ${rows[0].id} .*has no track line`), 'a stream row without a track line fails verify');
   const table = `<app-table id="t-st" columns='["Stream","State · idle","Where"]' rows='[]'></app-table>`;
   fails(base.overview.replace('<div id="board" class="bd"></div>', table), /the Streams tab holds an app-table/, 'a Streams tab rendered as a text table fails verify');
   const top = parseD(base.overview).sr[0].id;
@@ -244,7 +252,7 @@ fails(base.overview.replace(/(data-tab="Streams") hidden/, '$1'), /panel Streams
 fails(base.overview.replace(/(<p class="o">)/, '$1' + 'x'.repeat(LIMITS.bytes)), /over the 40000-byte limit/, 'a fragment over 40 KB fails verify');
 fails(base.overview.replace('<ul id="dt"', '<a href="http://example.com/x">x</a><ul id="dt"'), /non-https/, 'a non-https link fails verify');
 fails(base.overview.replace('<ul id="dt"', '<a href="https://github.com/acme/widgets/pull/1">GitHub</a><ul id="dt"'), /Greptile/, 'a GitHub link with no Greptile link fails verify');
-fails(base.overview.replace('stroke="var(--grid)"', 'stroke="#ff0000"'), /raw colour/, 'a hex colour in the SVG script fails verify');
+fails(base.overview.replace('stroke="var(--border)"', 'stroke="#ff0000"'), /raw colour/, 'a hex colour in the SVG script fails verify');
 fails(base.overview.replace('.ok{color:var(--positive)}', '.ok{color:green}'), /raw colour/, 'a named colour in the CSS fails verify');
 fails(base.overview.replace('.ok{color:var(--positive)}', '.ok{color:rgb(0,128,0)}'), /raw colour/, 'an rgb() colour fails verify');
 if (mergeIdx >= 0) fails(withD(base.overview, D => { D.s[mergeIdx].h = 'CI failure'; }), /advises merge for held step/, 'a held step that keeps its merge flag fails verify');
