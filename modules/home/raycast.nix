@@ -20,13 +20,7 @@
     run /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
   '';
 
-  launchd.agents.raycast = {
-    enable = true;
-    config = {
-      Program = "/Applications/Raycast.app/Contents/MacOS/Raycast";
-      RunAtLoad = true;
-      KeepAlive.Crashed = true;
-      ProcessType = "Interactive";
-    };
-  };
+  # No launchd agent: Raycast starts itself through its own login item. A
+  # second copy from launchd shows "Raycast is already running" and exits, and
+  # KeepAlive.Crashed relaunched it every few seconds.
 }

@@ -75,8 +75,12 @@
 
   # These apps cache preferences; reload them after applying managed settings.
   home.activation.reloadNativeMenuBar = lib.hm.dag.entryAfter ["setupLaunchAgents"] ''
-    for agent in hammerspoon codexbar stats raycast; do
+    for agent in hammerspoon codexbar stats; do
       run /bin/launchctl kickstart -k "gui/$(id -u)/org.nix-community.home.$agent"
     done
+    if /usr/bin/pgrep -xq Raycast; then
+      run /usr/bin/osascript -e 'quit app "Raycast"'
+      run /usr/bin/open -g -a Raycast
+    fi
   '';
 }
