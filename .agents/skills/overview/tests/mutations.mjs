@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildLedger} from '../ledger.mjs';
 import {render} from '../render.mjs';
-import {checkPage, keysOf, parseD, D_LITERAL, LIMITS} from '../verify.mjs';
+import {checkPage, keysOf, parseD, D_LITERAL, LIMITS, STREAM_LIMITS} from '../verify.mjs';
 import {makeFixture} from './fixture.mjs';
 
 const [snapPath, briefPath] = process.argv.slice(2);
@@ -49,10 +49,12 @@ const heldMerge = (s, b, name) => {
   assert(r.overview.includes('Partial read:'), `${name}: no Partial read banner`);
   ok(name);
 };
-heldMerge(...mutate(s => { Object.assign(s.gh[mergeId], {ci: 'FAILURE', failed: ['unit']}); }), 'red CI holds the merge step in place');
-heldMerge(...mutate(s => { const g = s.gh[mergeId]; g.head = 'e'.repeat(40); for (const x of Object.values(g.scores)) x.headMatch = false; }), 'new head holds the merge step in place');
-heldMerge(...mutate(s => { delete s.gh[mergeId]; s.sourceGaps.push({source: 'GitHub gates', reason: `No PR result for ${mergeId}.`}); }), 'missing PR page holds the merge step in place');
-if (fx.brief.steps[mergeIdx].head) heldMerge(...mutate(s => { s.gh[mergeId].head = 'd'.repeat(40); }), 'head differs from the brief: merge step held even with green gates');
+if (mergeIdx >= 0) {
+  heldMerge(...mutate(s => { Object.assign(s.gh[mergeId], {ci: 'FAILURE', failed: ['unit']}); }), 'red CI holds the merge step in place');
+  heldMerge(...mutate(s => { const g = s.gh[mergeId]; g.head = 'e'.repeat(40); for (const x of Object.values(g.scores)) x.headMatch = false; }), 'new head holds the merge step in place');
+  heldMerge(...mutate(s => { delete s.gh[mergeId]; s.sourceGaps.push({source: 'GitHub gates', reason: `No PR result for ${mergeId}.`}); }), 'missing PR page holds the merge step in place');
+  if (fx.brief.steps[mergeIdx].head) heldMerge(...mutate(s => { s.gh[mergeId].head = 'd'.repeat(40); }), 'head differs from the brief: merge step held even with green gates');
+} else { skip++; console.log(`SKIP [${label}] held merge steps: the brief has no merge step`); }
 
 // Census and read failures.
 {
@@ -108,7 +110,8 @@ if (s1.cites?.length) {
 
 // Fail closed on placement, wizard pins and the stream cap.
 {
-  const i = fx.brief.steps.findIndex((x, j) => j > 0 && x.keys?.length);
+  const action = new Set(buildLedger(fx.snapshot).rows.filter(r => r.lane === 'action').map(r => r.key));
+  const i = fx.brief.steps.findIndex((x, j) => j > 0 && x.keys?.some(k => action.has(k)));
   const [s, b] = mutate(() => {}, b => { b.steps.splice(i, 1); });
   throwsWith(() => run(s, b), /unplaced action item|left items unplaced/, 'dropping a step that holds an action item fails the render');
 }
@@ -124,9 +127,9 @@ if (s1.cites?.length) {
 }
 {
   const [s, b] = mutate(() => {}, (b, s) => { b.streams = Object.fromEntries(s.streams.streams.map((x, i) => [x.id, {stages: ['a', 'b', 'c'], at: i % 4}])); });
-  const D = parseD(run(s, b).overview);
-  assert.deepEqual(D.st.map(x => [x.n, x.s.length, x.a]), s.streams.streams.map((x, i) => [x.name, 3, i % 4]));
-  ok('every stream that the brief gives stages becomes one roadmap row with its stages and position');
+  const D = parseD(run(s, b).overview), at = new Map(s.streams.streams.map((x, i) => [x.id, i % 4]));
+  assert(D.sr.every(x => x.t?.length === 3 && x.a === at.get(x.id)));
+  ok('every stream that the brief gives stages carries its stage track and position');
 }
 
 {
@@ -151,7 +154,7 @@ const fails = (html, re, name, report = base.report) => { const e = checkPage(ht
   {
     const [s, b] = mutate(() => {}, b => { b.streams = Object.fromEntries(Object.entries(b.streams ?? {}).filter(([id]) => id !== drift.id)); });
     const row = srOf(run(s, b).overview).find(x => x.id === drift.id);
-    assert(row && row.s === 'parked' && row.r[1].startsWith('parked · '));
+    assert(row && row.s === 'parked' && !row.l);
     ok(`a brief that leaves out ${drift.id} (${issue}) still lists it as parked`);
   }
   const page = withD(base.overview, D => { D.sr = D.sr.filter(x => x.id !== drift.id); });
@@ -180,16 +183,37 @@ const fails = (html, re, name, report = base.report) => { const e = checkPage(ht
     });
     const sr = srOf(run(s, b).overview);
     assert.equal(sr.find(x => x.id === s.liveId).s, 'stalled');
-    assert.equal(sr.find(x => x.id === s.liveId).r[1], 'stalled (was ongoing) · 25h');
+    const x = sr.find(x => x.id === s.liveId);
+    assert(x.s === 'stalled' && !x.l && x.i === '25h');
     assert.equal(sr.find(x => x.id === drift.id).s, 'parked');
-    assert.equal(sr[0].s, 'stalled');
-    ok('an ongoing stream idle 25 h shows as stalled and sorts first; a parked stream stays parked');
+    assert.equal(sr.find(x => x.s !== 'waiting-on-chun' && x.l !== 'you').s, 'stalled');
+    ok('an ongoing stream idle 25 h shows as stalled, in the Stalled lane right after Needs you; a parked stream stays parked');
   }
   {
     const sub = fx.snapshot.issues.find(i => i.parent);
     if (sub) { assert(!buildLedger(fx.snapshot).streams.unmapped.includes(sub.id)); ok('a sub-issue maps to a stream through its parent'); }
     else { skip++; console.log(`SKIP [${label}] sub-issue: none open`); }
   }
+}
+// The Streams board. Chun, 12-11: "What happened to streams on overview? its so wordy and messy". Each stream was a
+// table row with a long name and a where-plus-next sentence. Every stream field has a hard cap, and the tab has no table.
+{
+  const reg0 = fx.snapshot.streams.streams[0];
+  for (const [f, n] of [['name', STREAM_LIMITS.name], ['owner', STREAM_LIMITS.owner], ['where', STREAM_LIMITS.where], ['next', STREAM_LIMITS.next]]) {
+    const long = 'Sandbox node scale-in and bin-packing, 40 nodes vs about 20 needed, placeholder half live, sandbox half in the next release'.slice(0, n + 1);
+    throwsWith(() => run(...mutate(s => { s.streams.streams[0][f] = long; })), new RegExp(`streams\\.json stream ${reg0.id}: ${f} is ${n + 1} characters, over the ${n}-character limit`), `a stream ${f} over ${n} characters fails the render and names the field and the limit`);
+  }
+  throwsWith(() => run(...mutate(() => {}, b => { b.streams = {[reg0.id]: {line: 'x'.repeat(STREAM_LIMITS.line + 1)}}; })), new RegExp(`brief\\.streams\\.${reg0.id}: line is ${STREAM_LIMITS.line + 1} characters, over the ${STREAM_LIMITS.line}`), 'a brief stream line over the cap fails the render');
+  throwsWith(() => run(...mutate(() => {}, b => { b.streams = {[reg0.id]: {stages: ['Placeholder half', 'Done'], at: 0}}; })), /stage "Placeholder half" is 16 characters, over the 12-character limit/, 'a stage name over the cap fails the render');
+  const panel = base.overview.slice(base.overview.indexOf('data-tab="Streams"'), base.overview.indexOf('data-tab="PRs"'));
+  assert(!/<app-table/.test(panel) && /<div id="board"/.test(panel) && /<app-select name="stream"/.test(panel));
+  assert(fx.snapshot.streams.streams.every(x => !x.where || !panel.includes(x.where)));
+  ok('the Streams tab is a board and a stream picker: no table, and no where text in the markup');
+  const table = `<app-table id="t-st" columns='["Stream","State · idle","Where"]' rows='[]'></app-table>`;
+  fails(base.overview.replace('<div id="board" class="bd"></div>', table), /the Streams tab holds an app-table/, 'a Streams tab rendered as a text table fails verify');
+  const top = parseD(base.overview).sr[0].id;
+  fails(withD(base.overview, D => { D.sr[0].r = [D.sr[0].n, 'ongoing · 2h', 'A long where sentence. Next: another one.']; }), new RegExp(`stream ${top} carries table row text`), 'stream row text in the page data fails verify');
+  fails(withD(base.overview, D => { D.sr[0].w = 'w'.repeat(STREAM_LIMITS.where + 5); }), new RegExp(`page stream ${top}: where is ${STREAM_LIMITS.where + 5} characters`), 'a long where in the page data fails verify');
 }
 if (mergeIdx >= 0) {
   const [s, b] = mutate(s => { s.gh[mergeId].ci = 'FAILURE'; }, b => { b.steps[mergeIdx].what = 'Land the release change'; });
@@ -223,7 +247,8 @@ fails(base.overview.replace('<ul id="dt"', '<a href="https://github.com/acme/wid
 fails(base.overview.replace('stroke="var(--grid)"', 'stroke="#ff0000"'), /raw colour/, 'a hex colour in the SVG script fails verify');
 fails(base.overview.replace('.ok{color:var(--positive)}', '.ok{color:green}'), /raw colour/, 'a named colour in the CSS fails verify');
 fails(base.overview.replace('.ok{color:var(--positive)}', '.ok{color:rgb(0,128,0)}'), /raw colour/, 'an rgb() colour fails verify');
-fails(withD(base.overview, D => { D.s[mergeIdx].h = 'CI failure'; }), /advises merge for held step/, 'a held step that keeps its merge flag fails verify');
+if (mergeIdx >= 0) fails(withD(base.overview, D => { D.s[mergeIdx].h = 'CI failure'; }), /advises merge for held step/, 'a held step that keeps its merge flag fails verify');
+else { skip++; console.log(`SKIP [${label}] held step with merge flag: the brief has no merge step`); }
 fails(base.overview.replace(/(<app-table id="t-do"[^>]* rows=')([^']*)'/, (_, a, r) => a + r.replace(/\["2","[^"]*"/, '["2","Held, do not act yet: merge it anyway"') + "'"), /held step 2 still reads as merge advice/, 'a held step whose Do cell says merge fails verify', {...base.report, held: [{step: 2, keys: [], reason: 'x'}]});
 {
   const wi = fx.brief.steps.findIndex(x => x.keys?.some(k => k.startsWith('wizard:')));
@@ -235,17 +260,19 @@ fails(base.overview.replace(/(<app-table id="t-do"[^>]* rows=')([^']*)'/, (_, a,
 }
 fails(base.overview.replace('<ul id="dt"', `<p class="o">${'x'.repeat(LIMITS.line + 1)}</p><ul id="dt"`), /over the 1500-character limit/, 'a line over 1500 characters fails verify');
 {
+  // 60 extra threads on the small fixture; 30 on a live page, which starts near 30 KB of the 40 KB budget.
+  const extra = snapPath ? 30 : 60;
   const [s, b] = mutate(s => {
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < extra; i++) {
       s.roster.push({...s.roster[0], id: `jam_x${i}`, code: `DEMO-${100 + i}`, title: 'A long stale title '.repeat(6)});
       s.crew.push({id: `jam_x${i}`, code: `DEMO-${100 + i}`, complete: true, asks: [], doing: {at: s.finished, text: 'Watching the rollout at 5% & <checks> '.repeat(3)}, events: []});
     }
-    s.fleet.crew.total_live += 60;
+    s.fleet.crew.total_live += extra;
   });
   const r = run(s, b), lines = r.overview.split('\n');
   assert(r.overview.length > 3 * LIMITS.line && lines.every(l => l.length <= LIMITS.line), `longest line ${Math.max(...lines.map(l => l.length))}`);
   assert.equal(checkPage(r.overview, buildLedger(s), r.report).length, 0);
-  assert.equal(parseD(r.overview).c.i.length, (parseD(base.overview).c.i?.length ?? 1) + 60);
+  assert.equal(parseD(r.overview).c.i.length, (parseD(base.overview).c.i?.length ?? 1) + extra);
   ok('a large crew renders with every line under 1500 characters and still verifies');
 }
 {

@@ -4,6 +4,10 @@ import {readFileSync, existsSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 
 export const LIMITS = {verdict: 60, action: 120, why: 130, briefNext: 3, bytes: 40000, line: 1500};
+// The Streams board shows a name, an idle age and an owner per stream; where and next show only for the picked stream.
+// Each field has a hard cap, so a stream cannot turn back into a sentence.
+export const STREAM_LIMITS = {name: 32, owner: 16, where: 90, next: 60, line: 90, stage: 12, stages: 6};
+const over = (what, field, v, limit) => `${what}: ${field} is ${v.length} characters, over the ${limit}-character limit. Shorten it; keep the meaning.`;
 export const TABS = ['Do now', 'Streams', 'PRs', 'Crew', 'Audit'];
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const plain = s => String(s ?? '').replace(/\{pr:(?:[^}#]+#)?(\d+)\}/g, '#$1').replace(/\{t:[^}]+\}/g, '00:00 PST').replace(/\*\*/g, '');
@@ -64,6 +68,9 @@ export function checkBrief(ledger, brief) {
   else for (const [id, s] of Object.entries(brief.streams ?? {})) {
     if (!reg.has(id)) errors.push(`brief.streams names ${id}, which is not in streams.json`);
     if (s.stages && (!Array.isArray(s.stages) || s.stages.length < 2 || !Number.isInteger(s.at) || s.at < 0 || s.at > s.stages.length)) errors.push(`brief stream ${id} needs 2+ stages and an integer at`);
+    if (s.line != null && plain(s.line).length > STREAM_LIMITS.line) errors.push(over(`brief.streams.${id}`, 'line', plain(s.line), STREAM_LIMITS.line));
+    if (Array.isArray(s.stages) && s.stages.length > STREAM_LIMITS.stages) errors.push(`brief.streams.${id}: stages has ${s.stages.length} names, over the ${STREAM_LIMITS.stages}-stage limit`);
+    for (const g of Array.isArray(s.stages) ? s.stages : []) if (String(g).length > STREAM_LIMITS.stage) errors.push(over(`brief.streams.${id}`, `stage "${g}"`, String(g), STREAM_LIMITS.stage));
   }
   return errors;
 }
@@ -76,6 +83,12 @@ export function checkStreams(ledger) {
   const errors = [...s.errors];
   for (const id of s.unmapped) errors.push(`open issue ${id} maps to no stream: add it to the issues of a stream in streams.json. ${ASK} with omit.approved.`);
   for (const x of s.rows) if (x.omit && !norm(x.omit.approved)) errors.push(`stream ${x.id} (${x.name}) is omitted without omit.approved. ${ASK}, and put his words in omit.approved.`);
+  const names = s.rows.map(x => x.name);
+  for (const n of new Set(names.filter((x, i) => names.indexOf(x) !== i))) errors.push(`streams.json: name "${n}" is used twice; the Stream picker needs each name once`);
+  for (const x of s.rows) for (const f of ['name', 'owner', 'where', 'next']) {
+    const v = plain(x[f]);
+    if (v.length > STREAM_LIMITS[f]) errors.push(over(`streams.json stream ${x.id}`, f, v, STREAM_LIMITS[f]));
+  }
   return errors;
 }
 
@@ -140,6 +153,12 @@ export function checkPage(html, ledger, report) {
     else if (!ok && shown.get(x.id).s !== x.shown) errors.push(`stream ${x.id} shows "${shown.get(x.id).s}", but its state is "${x.shown}"`);
   }
   for (const id of shown.keys()) if (!(ledger.streams?.rows ?? []).some(x => x.id === id)) errors.push(`page shows stream ${id}, which is not in streams.json`);
+  const streamsPanel = html.match(/<div[^>]* data-tab="Streams"[^>]*>([\s\S]*?)\n<\/div>\n(?:<div[^>]* data-tab=|<script>)/)?.[1] ?? '';
+  if (/<app-table\b/.test(streamsPanel)) errors.push('the Streams tab holds an app-table; streams show as chips on the board, and where and next show only for the picked stream');
+  for (const x of D.sr ?? []) {
+    if (x.r) errors.push(`stream ${x.id} carries table row text (r); the board takes n, i, o and the picker takes w and x`);
+    for (const [f, k] of [['name', 'n'], ['owner', 'o'], ['where', 'w'], ['next', 'x']]) if (String(x[k] ?? '').length > STREAM_LIMITS[f]) errors.push(over(`page stream ${x.id}`, f, String(x[k]), STREAM_LIMITS[f]));
+  }
 
   const doTable = html.match(/<app-table id="t-do"[^>]*>/)?.[0] ?? '';
   const doRows = attrJson(doTable, 'rows') ?? [];

@@ -50,6 +50,12 @@ const prefix = keys => { if (keys.length < 2) return ''; const g = lcp(keys); re
 // A list whose items share a key prefix: {g: prefix, i: [items, each k without the prefix]}.
 const list = items => { const g = prefix(items.map(x => x.k)); return {...(g ? {g} : {}), i: items.map(x => ({...x, k: x.k.slice(g.length)}))}; };
 const LIST = 12;
+// The Streams board: one lane per state, in the order Chun reads them. A waiting-on-chun stream stays in
+// Needs you when it stalls, with its idle age in the stall colour. Handed off and done fold behind a toggle.
+export const LANES = [['you', 'Needs you', 'warning'], ['stalled', 'Stalled', 'negative'], ['waiting', 'Waiting on others', 'chart-5'],
+  ['moving', 'Moving', 'positive'], ['parked', 'Parked', 'faint'], ['handed-off', 'Handed off', 'chart-6'], ['done', 'Done', 'chart-3']];
+const LANE_IDS = LANES.map(l => l[0]), FOLDED = ['handed-off', 'done'];
+export const laneOf = x => x.state === 'waiting-on-chun' ? 'you' : x.shown === 'stalled' ? 'stalled' : x.shown.startsWith('waiting-on-') ? 'waiting' : x.shown === 'ongoing' ? 'moving' : x.shown;
 const cut = (s, n = 40, clause = true) => { if (clause) s = s.replace(/\.$/, '').split(/,\s|;\s|\.\s/)[0]; return s.length <= n ? s : s.slice(0, s.lastIndexOf(' ', n - 1)) + '…'; };
 
 export function render(ledger, brief) {
@@ -107,10 +113,9 @@ export function render(ledger, brief) {
   const nextLines = (brief.next ?? []).map(txt);
   const crew = rest(r => r.kind === 'crew' && r.lane === 'crew').map(r => {
     take([r.key]);
-    const d = r.data, u = nextLines.find(l => l.includes(d.code));
-    return {k: r.key, s: d.status, d: d.doing ? txt(d.doing) : `No report yet. Title: ${txt(d.title ?? '')}`, at: clock(d.doingAt ?? d.updatedAt), ...(u ? {u} : {})};
+    const d = r.data;
+    return {k: r.key, s: d.status, d: d.doing ? txt(d.doing) : `No report yet. Title: ${txt(d.title ?? '')}`, at: clock(d.doingAt ?? d.updatedAt)};
   }).sort((a, b) => (a.s === 'idle') - (b.s === 'idle'));
-  const looseNext = nextLines.filter(l => !crew.some(c => l.includes(c.k.slice(5))));
 
   const effort = [
     ...steps.flatMap((x, i) => (x.o.k ?? []).map(k => rows.get(k)).filter(r => r.kind === 'pr').map(r => ({i: r.id, r: [short(r.id), r.data.title ?? '', gateShort(r.data.gate), x.o.h ? `Step ${i + 1}, held` : `Step ${i + 1}`]}))),
@@ -168,18 +173,21 @@ export function render(ledger, brief) {
   if (unplaced.length) throw Error('render left items unplaced: ' + unplaced.map(r => r.key).join(', '));
 
   const reg = ledger.streams.rows, bs = brief.streams ?? {};
-  const ORDER = ['stalled', 'waiting', 'ongoing', 'parked', 'handed-off', 'done'];
-  const rank = x => ORDER.indexOf(x.shown.startsWith('waiting-on-') ? 'waiting' : x.shown);
-  const stateText = x => { const f = s => s.replace(/^waiting-on-(.)/, (_, c) => 'waiting on ' + c.toUpperCase()).replace('handed-off', 'handed off'); return x.was ? `stalled (was ${f(x.was)})` : f(x.shown); };
-  const idleText = ms => ms == null ? 'unknown' : ms < 3600e3 ? Math.max(1, Math.round(ms / 60e3)) + 'm' : ms < 48 * 3600e3 ? Math.round(ms / 3600e3) + 'h' : Math.round(ms / 864e5) + 'd';
-  const listed = reg.filter(x => !x.omit).sort((a, b) => rank(a) - rank(b) || (b.idle ?? -1) - (a.idle ?? -1));
-  const sr = listed.map(x => ({id: x.id, s: x.shown, r: [x.name, `${stateText(x)} · ${idleText(x.idle)}`, txt([bs[x.id]?.line ?? x.where, x.next && x.next !== '-' ? `Next: ${x.next}` : ''].filter(Boolean).join(' '))]}));
+  const idleText = ms => ms == null ? '?' : ms < 3600e3 ? Math.max(1, Math.round(ms / 60e3)) + 'm' : ms < 48 * 3600e3 ? Math.round(ms / 3600e3) + 'h' : Math.round(ms / 864e5) + 'd';
+  const listed = reg.filter(x => !x.omit).map(x => ({...x, lane: laneOf(x)}))
+    .sort((a, b) => LANE_IDS.indexOf(a.lane) - LANE_IDS.indexOf(b.lane) || (b.idle ?? -1) - (a.idle ?? -1));
+  const sr = listed.map(x => {
+    const b = bs[x.id] ?? {}, next = x.next && x.next !== '-' ? txt(x.next) : '';
+    return {id: x.id, s: x.shown, ...(x.lane !== laneOf({state: x.shown, shown: x.shown}) ? {l: x.lane} : {}), n: x.name, i: idleText(x.idle), ...(x.owner && x.owner !== '-' ? {o: x.owner} : {}),
+      w: txt(b.line ?? x.where), ...(next ? {x: next} : {}), ...(x.issues.length ? {is: x.issues} : {}), ...(b.stages ? {t: b.stages, a: b.at} : {})};
+  });
   const so = reg.filter(x => x.omit).map(x => ({id: x.id, r: [x.name, `${x.omit.reason ?? 'no reason'} (you said: “${x.omit.approved ?? ''}”)`]}));
-  const tally = ORDER.map(o => [o, listed.filter(x => rank(x) === ORDER.indexOf(o)).length]).filter(([, n]) => n).map(([o, n]) => `${n} ${o.replace('-', ' ')}`).join(', ');
-  const streamLine = `${plural(reg.length, 'stream')}: ${tally}${so.length ? `, ${so.length} omitted with your approval` : ''}. Stalled means no issue or crew activity for 24 h.`;
+  const count = id => listed.filter(x => x.lane === id).length;
+  const tally = LANES.filter(([id]) => count(id)).map(([id, label]) => `${count(id)} ${label.toLowerCase()}`).join(', ');
+  const streamLine = `${plural(reg.length, 'stream')}: ${tally}${so.length ? `, ${so.length} omitted with your approval` : ''}.`;
   const stalled = listed.filter(x => x.shown === 'stalled');
+  const folded = listed.filter(x => FOLDED.includes(x.lane)).length;
   const D = {r: repo0, s: steps.map(x => x.o), sr, ...(so.length ? {so} : {}),
-    st: reg.filter(x => bs[x.id]?.stages).map(x => ({n: x.name, l: txt(bs[x.id].line ?? ''), s: bs[x.id].stages, a: bs[x.id].at})),
     c: list(crew), pr: effort, out: others, dl: list(deliveries), dp, is: list(issues), x: dropped, done};
   const size = o => keysOf(o).length;
 
@@ -200,13 +208,20 @@ export function render(ledger, brief) {
   const css = `<style>
 [hidden]{display:none!important}
 .pn{display:flex;flex-direction:column;gap:12px}
-.o,.l,#dt{margin:0;padding:0;font:13px/1.45 var(--font);color:var(--text);overflow-wrap:anywhere}
-.l,#dt{list-style:none;display:grid;gap:3px}.l{display:flex;flex-wrap:wrap;column-gap:16px}
+.o,.l,#dt,#sd{margin:0;padding:0;font:13px/1.45 var(--font);color:var(--text);overflow-wrap:anywhere}
+.l,#dt,#sd{list-style:none;display:grid;gap:3px}.l{display:flex;flex-wrap:wrap;column-gap:16px}
 .m{color:var(--muted);font-size:12px}
 .ok{color:var(--positive)}.wn b,b.wn{color:var(--warning)}
-.o a,.l a,#dt a{color:var(--accent)}
+.o a,.l a,#dt a,#sd a{color:var(--accent)}
 #dt code,#dt pre,.o code{font:12px/1.45 var(--mono);color:var(--muted)}
 #dt pre{margin:0;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+.bd{display:flex;flex-direction:column;gap:10px}.ln{display:flex;flex-direction:column;gap:5px}
+.lh{display:flex;align-items:center;gap:6px;font:600 12px/1.3 var(--font);color:var(--muted)}.lh b{color:var(--text)}
+.cs{display:flex;flex-wrap:wrap;gap:5px}
+.c{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 6px;max-width:100%;padding:3px 9px;border-radius:12px;background:var(--surface);font:12px/1.4 var(--font);color:var(--text);cursor:pointer}
+.c.on{color:var(--accent);font-weight:600}.c .a{color:var(--muted)}.c .a.z{color:var(--negative)}.c .w{font:11px var(--mono);color:var(--faint)}
+.d,.t span{display:inline-block;width:7px;height:7px;border-radius:4px;flex:none}.t{display:inline-flex;gap:3px;align-items:center}
+.t .s0{background:var(--chart-3)}.t .s1{background:var(--chart-1);width:9px;height:9px;border-radius:5px}.t .s2{background:var(--grid)}
 #road{display:block;overflow:visible}#road text{font:12px var(--font);fill:var(--muted)}#road .n{fill:var(--text);font-weight:600}
 </style>`;
   const markup = [
@@ -219,12 +234,12 @@ export function render(ledger, brief) {
       `<app-select name="step" label="Step" options='${attr(steps.map((x, i) => ({value: String(i + 1), label: x.label})))}' value="1"></app-select>`,
       '<ul id="dt"></ul>'),
     panel('Streams',
-      `<p class="o">${para(esc(streamLine))}</p>`,
-      table('t-st', ['Stream', 'State · idle', 'Where']),
-      ...(D.st.length ? [`<app-legend items='${attr([{label: 'Done', color: 3}, {label: 'Now', color: 1}, {label: 'Next', color: 5}])}'></app-legend>`,
-        '<svg id="road" width="100%" height="0" role="img" aria-label="Stream stages"></svg>'] : []),
-      table('t-run', ['Thread', 'Doing', 'Until']),
-      looseNext.length ? `<p class="o m">${para(`Next, no action from you: ${esc(looseNext.join(' '))}`)}</p>` : ''),
+      '<div id="board" class="bd"></div>',
+      `<app-select name="stream" label="Stream" options='${attr(sr.map(x => x.n))}' value="${esc(sr[0]?.n ?? '')}"></app-select>`,
+      '<ul id="sd"></ul>',
+      folded ? `<app-toggle name="folded" label="Show handed off and done (${folded})"></app-toggle>` : '',
+      folded ? '<div id="board2" class="bd" data-if="folded" hidden></div>' : '',
+      nextLines.length ? `<p class="o m">${para(`Runs without you: ${esc(nextLines.join(' '))}`)}</p>` : ''),
     panel('PRs',
       table('t-pr', ['PR', 'What', 'Gate', 'Next']),
       '<ul id="l-pr" class="l"></ul>',
@@ -262,7 +277,7 @@ export function render(ledger, brief) {
   return {overview, chat, report};
 }
 
-// The fragment's one script. It reads D, fills the tables, shows the selected tab and step, and draws the stream roadmap.
+// The fragment's one script. It reads D, fills the tables, shows the selected tab, step and stream, and draws the Streams board.
 const SCRIPT = String.raw`const $=i=>document.getElementById(i),V=()=>window.visual,st=()=>V()?.state??{},
 E=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),
 K=(o,p='')=>{p+=o.g??'';return[...[].concat(o.k??[]).map(k=>p+k),...(o.c??[]).flatMap(c=>K(c,p))]},
@@ -271,9 +286,13 @@ S=k=>k.startsWith('pr:')?k.slice(3).replace(D.r+'#','#').replace(/^[^/]+\//,''):
 L=i=>{const[r,n]=i.split('#');return'<li>'+E(S('pr:'+i))+' <a href="https://github.com/'+E(r)+'/pull/'+n+'">GitHub</a> · <a href="https://app.greptile.com/'+E(r)+'/pull/'+n+'">Greptile</a></li>'},
 B=c=>String(c).replace(/([/_.-])(?=\S)/g,'$1\u200b').replace(/[^\s\u200b]{10}(?=[^\s\u200b])/g,'$&\u200b'),
 R=(i,a)=>{const e=$(i),n=e.cloneNode();n.setAttribute('rows',JSON.stringify(a.map(r=>r.map(B))));e.replaceWith(n)};
-const fill=()=>{const a=!!st().acked,o=new Map();
-R('t-st',D.sr.map(x=>x.r));
-R('t-run',C.filter(x=>x.s!=='idle'||x.u).map(x=>[id(x),x.d,x.u??x.s+', updated '+x.at]));
+const LN=${JSON.stringify(LANES)},FO=['handed-off','done'],
+tk=x=>x.t?'<span class="t">'+x.t.map((_,j)=>'<span class="s'+(x.a>j?0:j===x.a?1:2)+'"></span>').join('')+'</span>':'',
+chip=x=>'<span class="c" data-id="'+E(x.n)+'">'+E(x.n)+tk(x)+(x.i==='?'&&FO.includes(ln(x))?'':'<span class="a'+(x.s==='stalled'?' z':'')+'">'+E(x.i)+'</span>')+(x.o?'<span class="w">'+E(x.o)+'</span>':'')+'</span>',
+ln=x=>x.l??(x.s==='waiting-on-chun'?'you':x.s.startsWith('waiting-on-')?'waiting':x.s==='ongoing'?'moving':x.s),
+lanes=f=>LN.filter(l=>f(l[0])).map(([l,t,c])=>{const xs=D.sr.filter(x=>ln(x)===l);return xs.length?'<div class="ln"><div class="lh"><span class="d" style="background:var(--'+c+')"></span> <b>'+xs.length+'</b> '+E(t)+'</div><div class="cs">'+xs.map(chip).join('')+'</div></div>':''}).join(''),
+board=()=>{$('board').innerHTML=lanes(l=>!FO.includes(l));const b=$('board2');if(b)b.innerHTML=lanes(l=>FO.includes(l))};
+const fill=()=>{const a=!!st().acked,o=new Map();board();
 R('t-crew',C.map(x=>[id(x),x.s+' · '+x.at,x.d]));
 R('t-pr',D.pr.slice(0,4).map(p=>p.r));$('l-pr').innerHTML=D.pr.map(p=>L(p.i??p.k.slice(3))).join('');
 for(const k of K(D.out)){const r=k.slice(3,k.lastIndexOf('#'));o.set(r,[...o.get(r)??[],k.split('#')[1]])}
@@ -288,28 +307,29 @@ for(const g of s.q??[])h+='<li><code>'+E(g)+'</code></li>';
 for(const i of s.i??[])h+=L(i);
 for(const w of s.w??[])h+='<li>'+E(w.m+' · '+w.s)+'<pre>'+E(w.p)+'</pre></li>';
 $('dt').innerHTML=h};
-const wrap=(t,n)=>{const o=[''];for(const w of t.split(' ')){if(o.at(-1)&&(o.at(-1)+' '+w).length>n)o.push(w);else o[o.length-1]=(o.at(-1)+' '+w).trim()}
-return o.length>2?[o[0],o[1].slice(0,n-1)+'…']:o.filter(Boolean)};
-const road=()=>{const v=V(),s=$('road');if(!v||!s||s.parentElement.hidden)return;
-const w=Math.max(280,s.clientWidth||document.body.clientWidth),cw=6.6;let y=0,m='';
-D.st.forEach((t,r)=>{const n=t.s.length,dx=(w-16)/Math.max(1,n-1),X=j=>8+j*dx,cy=y+30,all=Math.max(...t.s.map(x=>x.length))*cw+8<=dx;
-const tx=(x,y,c,b)=>{const h=c.length*cw/2;return'<text'+(b?' class="n"':'')+' x="'+Math.min(Math.max(x,h),w-h)+'" y="'+y+'" text-anchor="middle">'+E(c)+'</text>'};
-m+='<text class="n" x="0" y="'+(y+13)+'">'+E(t.n)+'</text><text x="'+w+'" y="'+(y+13)+'" text-anchor="end">'+Math.min(t.a,n)+'/'+n+' done</text>';
-m+='<line id="t'+r+'" x1="8" y1="'+cy+'" x2="'+(w-8)+'" y2="'+cy+'" stroke="var(--grid)" stroke-width="2"></line>';
-if(t.a>0)m+='<line id="p'+r+'" x1="8" y1="'+cy+'" x2="'+X(Math.min(t.a,n-1))+'" y2="'+cy+'" stroke="var(--chart-3)" stroke-width="2"></line>';
-t.s.forEach((g,j)=>{const k=t.a>j?0:j===t.a?1:2;
-m+='<circle id="d'+r+'-'+j+'" data-series="'+E(t.n)+'" data-label="'+E(g)+'" data-value="'+['Done','Now','Next'][k]+'" cx="'+X(j)+'" cy="'+cy+'" r="'+(k===1?6:4.5)+'" fill="var(--chart-'+[3,1,5][k]+')"></circle>';
-if(all||k===1)m+=tx(X(j),cy+20,g,k===1)});
-const ls=wrap(t.l,Math.floor(w/6.2));ls.forEach((l,i)=>m+='<text x="0" y="'+(cy+40+i*16)+'">'+E(l)+'</text>');
-y=cy+40+ls.length*16+14});y-=10;
-s.setAttribute('viewBox','0 0 '+w+' '+y);s.setAttribute('height',y);v.render(s,m)};
+const cur=()=>D.sr.find(x=>x.n===st().stream)??D.sr[0];
+const pick=()=>{const x=cur(),e=$('sd');if(!x||!e)return;const L=LN.find(l=>l[0]===ln(x));
+let h='<li><b>'+E(L[1])+'</b> · idle '+E(x.i)+(x.s==='stalled'?' · <b class="wn">stalled</b>':'')+(x.o?' · '+E(x.o):'')+(x.is?' · '+E(x.is.join(' ')):'')+'</li>';
+if(x.t)h+='<li><svg id="road" width="100%" height="0" role="img" aria-label="Stages"></svg></li>';
+h+='<li><b>Where:</b> '+E(x.w)+'</li>'+(x.x?'<li><b>Next:</b> '+E(x.x)+'</li>':'');
+e.innerHTML=h;document.querySelectorAll('.c').forEach(c=>c.classList.toggle('on',c.dataset.id===x.n));road()};
+const road=()=>{const v=V(),s=$('road'),t=cur();if(!v||!s||!t?.t||s.closest('[hidden]'))return;
+const w=Math.max(240,s.getBoundingClientRect().width||document.body.clientWidth),n=t.t.length,dx=(w-16)/Math.max(1,n-1),X=j=>8+j*dx,cy=8;
+const tx=(x,c,b)=>{const h=c.length*3.3;return'<text'+(b?' class="n"':'')+' x="'+Math.min(Math.max(x,h),w-h)+'" y="'+(cy+20)+'" text-anchor="middle">'+E(c)+'</text>'};
+let m='<line id="rt" x1="8" y1="'+cy+'" x2="'+(w-8)+'" y2="'+cy+'" stroke="var(--grid)" stroke-width="2"></line>';
+if(t.a>0)m+='<line id="rp" x1="8" y1="'+cy+'" x2="'+X(Math.min(t.a,n-1))+'" y2="'+cy+'" stroke="var(--chart-3)" stroke-width="2"></line>';
+t.t.forEach((g,j)=>{const k=t.a>j?0:j===t.a?1:2,lab=k===1||(n<=4&&j!==t.a-1&&j!==t.a+1)||j===0||j===n-1;
+m+='<circle id="rd'+j+'" data-series="'+E(t.n)+'" data-label="'+E(g)+'" data-value="'+['Done','Now','Next'][k]+'" cx="'+X(j)+'" cy="'+cy+'" r="'+(k===1?6:4.5)+'" fill="var(--chart-'+[3,1,5][k]+')"></circle>';
+if(lab)m+=tx(X(j),g,k===1)});
+s.setAttribute('viewBox','0 0 '+w+' 34');s.setAttribute('height',34);v.render(s,m)};
 const show=()=>{const o=st(),t=o.view||'Do now';
 document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);
 document.querySelectorAll('[data-if]').forEach(e=>e.hidden=!o[e.dataset.if]);road()};
-const init=()=>{fill();step();show();const v=V();if(!v)return;
-v.on('change',(_,n)=>{if(n==='step')step();if(n==='acked')fill();show()});
+const init=()=>{fill();step();pick();show();const v=V();if(!v)return;
+document.querySelectorAll('.bd').forEach(b=>b.addEventListener('click',ev=>{const c=ev.target.closest('[data-id]');if(c)v.set('stream',c.dataset.id)}));
+v.on('change',(_,n)=>{if(n==='step')step();if(n==='stream')pick();if(n==='acked'){fill();pick()}show()});
 addEventListener('resize',road);addEventListener('themechange',road)};
-if(V())init();else{fill();step();addEventListener('load',init,{once:true})}
+if(V())init();else{fill();step();pick();addEventListener('load',init,{once:true})}
 `;
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
