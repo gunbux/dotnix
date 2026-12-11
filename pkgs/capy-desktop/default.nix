@@ -14,28 +14,28 @@ let
   base = "https://downloads.capy.ai/stable";
   # Versions and sha512 values from latest-mac.yml, latest-linux.yml and
   # latest-linux-arm64.yml. Capy can publish Linux and macOS on different days.
-  macVersion = "0.11.1";
-  linuxVersion = "0.11.1";
+  macVersion = "0.12.0";
+  linuxVersion = "0.12.0";
   sources = {
     aarch64-darwin = rec {
       version = macVersion;
       url = "${base}/Capy-${version}-arm64.zip";
-      hash = "sha512-cxhZay5SzX3ccNfUUk6FAB0Z4P6Eelxx1sl7KpQYKAXeA8qEQDKfc6CMiWOeUZEqw6caMooROIcI+WU5Ak1Dqw==";
+      hash = "sha512-97S3asSbG/Cq6BJfjgPI0K0Vh13OmYL/DunVjRpo78mzve0hwQLPuXo4H2g4xzlK7vjuHWdLpvBGWSK2S+oPyQ==";
     };
     x86_64-darwin = rec {
       version = macVersion;
       url = "${base}/Capy-${version}-x64.zip";
-      hash = "sha512-gN8+QEjjIP6BwDn3tZ0uFkuKlpddU8FOlPD86b6IwxYtONXpk7IW1k2UaW81MHcpU1sEeNTJGWiWWRwwjYREWg==";
+      hash = "sha512-Gfuq5/ACFm6ZLZ2lSfO2E4K5eZj20sT3mNfqf4ZwZAT3P5+lzBhhFuN+iF8hsB3ay7xf8GTBxTE/SfppYZuAJg==";
     };
     x86_64-linux = rec {
       version = linuxVersion;
       url = "${base}/capy-${version}-x86_64.AppImage";
-      hash = "sha512-LQBwoRpZTH5fa1bdeWVTIwK5Ix9+GlsAd23l+TsU0SW2hKTWmD31Do/3dRY7hvEoIHx2Iw+5TU/vBLBIfms3Vg==";
+      hash = "sha512-sFZYIDqaxuhzq5BOZ4x8wBlJGfTMQ5KJpbFY9pk/xyqxb5zXWzGkLwhp2xvhXO5oM4n4ibHFBUYMV8gmPPD+8g==";
     };
     aarch64-linux = rec {
       version = linuxVersion;
       url = "${base}/capy-${version}-arm64.AppImage";
-      hash = "sha512-QhVdgXVdny5TX8I8zFk5t4iqjHe9xDL8wkixEMUgSJBDQcqv/fXlSbVhRpsapkF1EOEiiaUWSNKcw+ryLyCjjQ==";
+      hash = "sha512-/annczXplaImbjTbz4G03Wbfg4jSzs70dsvL5hEjpVK1JGKjTs3+ZTGi2vsCPyKZq5Slue+525bO5vcg/1GEJw==";
     };
   };
   system = stdenvNoCC.hostPlatform.system;
