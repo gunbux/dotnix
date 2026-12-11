@@ -78,8 +78,17 @@
     for agent in hammerspoon codexbar stats; do
       run /bin/launchctl kickstart -k "gui/$(id -u)/org.nix-community.home.$agent"
     done
-    if /usr/bin/pgrep -xq Raycast; then
-      run /usr/bin/osascript -e 'quit app "Raycast"'
+    # Raycast answers "quit" with error -128 although it quits, and it quits
+    # asynchronously: opening it while it exits is a no-op. Wait, then always
+    # relaunch, because a Homebrew upgrade earlier in the switch also quits it.
+    if [ -d /Applications/Raycast.app ]; then
+      if /usr/bin/pgrep -xq Raycast; then
+        run /usr/bin/osascript -e 'quit app "Raycast"' || true
+        for _ in $(seq 50); do
+          /usr/bin/pgrep -xq Raycast || break
+          sleep 0.2
+        done
+      fi
       run /usr/bin/open -g -a Raycast
     fi
   '';
