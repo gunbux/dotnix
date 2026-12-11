@@ -16,5 +16,7 @@
   # this Mac while its OS Tailscale stays on the work tailnet.
   dotnix.rex.tailscale.enable = true;
 
+  home-manager.users.chunyu.imports = [./bluebubbles-tunnel.nix];
+
   system.stateVersion = 6;
 }
