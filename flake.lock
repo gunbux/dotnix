@@ -66,6 +66,26 @@
         "url": "ssh://git@github.com/gunbux/cursors"
       }
     },
+    "dotnix-private": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797028766,
+        "narHash": "sha256-p4TBC0cmXu0vxpvkxhOSkoElZKCEGUfXWQxJ/ha+ZDg=",
+        "ref": "refs/heads/main",
+        "rev": "15fc3f47d5615f1a937056f88ae5c2b34bfde231",
+        "revCount": 1,
+        "type": "git",
+        "url": "ssh://git@github.com/gunbux/dotnix-private"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@github.com/gunbux/dotnix-private"
+      }
+    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -695,6 +715,7 @@
       "inputs": {
         "chaotic": "chaotic",
         "cursors": "cursors",
+        "dotnix-private": "dotnix-private",
         "glance": "glance",
         "greptile-skills": "greptile-skills",
         "hex": "hex",

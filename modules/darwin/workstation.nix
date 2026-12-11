@@ -1,6 +1,10 @@
 # Shared setup for every Mac (greptile-mac, mac-mini). Each host sets only its
 # hostname and user, so the Macs stay identical.
-{config, ...}: {
+{
+  config,
+  inputs,
+  ...
+}: {
   imports = [
     ./base.nix
     ./cobra-router.nix
@@ -16,6 +20,7 @@
 
     ../home/darwin.nix
     ../home/greptile.nix
+    inputs.dotnix-private.homeModules.darwin
   ];
 
   homebrew.taps = ["anomalyco/tap"]; # Hex

@@ -105,6 +105,11 @@
       url = "git+ssh://git@github.com/gunbux/prview";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Packages kept out of this public repo (private repo; fetched over SSH as the user).
+    dotnix-private = {
+      url = "git+ssh://git@github.com/gunbux/dotnix-private";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = {...} @ inputs: let
