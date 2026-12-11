@@ -114,10 +114,6 @@ in {
         export CLAUDE_CODE_OAUTH_TOKEN=$(cat "/run/secrets/claude_code_oauth_token")
       fi
 
-      if [[ $TERM != "dumb" ]]; then
-        eval "$(/etc/profiles/per-user/chun/bin/starship init zsh)"
-      fi
-
       # Skip tmux inside Rex (it keeps sessions itself) and T3 Code panes.
       if [[ -z "$TMUX" && -z "$REX_BLOCK" && "$TERM_PROGRAM" != t3code && -t 0 && -t 1 ]]; then tmux; fi
 
