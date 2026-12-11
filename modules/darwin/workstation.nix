@@ -27,6 +27,8 @@
     "raycast" # Launcher; configured in modules/home/raycast.nix
 
     # Editors / Terminals
+    "antigravity" # Google Antigravity agent manager
+    "antigravity-ide" # Google Antigravity IDE
     "cursor"
     "devin-desktop" # Devin Desktop IDE; CLI comes from ai.nix
     "ghostty"

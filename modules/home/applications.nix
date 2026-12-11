@@ -24,6 +24,8 @@ in {
             };
           }).pkgs;
       })
+      antigravity-hub # Google Antigravity agent manager
+      antigravity-ide # Google Antigravity IDE
       audacity # Audio Editor
       blender # Blender
       bluetui # Bluetooth TUI
