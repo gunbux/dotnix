@@ -7,11 +7,11 @@
 }:
 stdenv.mkDerivation {
   pname = "t3-headless";
-  version = "0.1.15";
+  version = "0.1.16";
 
   src = fetchurl {
-    url = "https://github.com/pingdotgg/t3code/releases/download/v0.1.15/t3-0.1.15-linux-x64.tar.gz";
-    hash = "sha256-6oCRPN+2yCNhTKwRDchrMtx6n7M2nO2s6gKe8IQU56Q=";
+    url = "https://github.com/pingdotgg/t3code/releases/download/v0.1.16/t3-0.1.16-linux-x64.tar.gz";
+    hash = "sha256-8bp+86ZAEmz9/9Mo4t28PWNKolEYmInxCyJCpIHUE8o=";
   };
 
   nativeBuildInputs = [autoPatchelfHook];

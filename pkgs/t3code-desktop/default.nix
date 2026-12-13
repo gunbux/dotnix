@@ -40,15 +40,15 @@
     pnpm_11 = pnpm;
     nodejs_24 = nodejs_26;
   };
-  version = "0.1.15";
+  version = "0.1.16";
   src = fetchFromGitHub {
     owner = "pingdotgg";
     repo = "t3code";
     tag = "v${version}";
-    hash = "sha256-Xuey54cYbOaXg3RCbqgC+3+DKx/f56zhJ5CGxtPRR+I=";
+    hash = "sha256-g7iwYrCBnxcIZ/oOC7JmHyY3Z32dVq6R5j0+1MJtw8M=";
   };
   # llm-agents still packages 0.1.14. All three native Cargo.lock files are
-  # unchanged in 0.1.15, so their existing cargoDeps remain valid.
+  # unchanged in 0.1.16, so their existing cargoDeps remain valid.
   helpers =
     lib.genAttrs ["resourceMonitor" "hyprlandSnapShot" "kdeSnapShot"]
     (name: base.${name}.overrideAttrs {inherit version src;});
@@ -61,12 +61,12 @@
   '';
 
   unwrapped = base.overrideAttrs (previous:
-    assert lib.assertMsg (base.version == "0.1.14") "Remove the T3 0.1.15 source override when llm-agents catches up";
+    assert lib.assertMsg (base.version == "0.1.14") "Remove the T3 0.1.16 source override when llm-agents catches up";
     assert builtins.all (name: lib.hasInfix (builtins.unsafeDiscardStringContext (toString base.${name})) previous.installPhase) helperNames; {
       inherit version src;
       pnpmDeps = previous.pnpmDeps.overrideAttrs (deps: {
         inherit version src;
-        outputHash = "sha256-x8MQU193jajSmx6WjkiFnVjX7JNHQsqX02DTTE8OJMc=";
+        outputHash = "sha256-1XoFlocX3y1ooVNEarvs5JI2STwzPNSq1b9RnJT9m84=";
         postPatch = (deps.postPatch or "") + fixUndiciManifest;
       });
       postPatch = previous.postPatch + fixUndiciManifest;

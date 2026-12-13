@@ -10,13 +10,13 @@
   vulkan-loader,
   wayland,
 }: let
-  version = "0.32.2";
+  version = "0.32.3";
 
   # The release API (delta.dev/api/releases/stable/<version>/asset) now
   # resolves to this fixed, unsigned URL.
   src = fetchurl {
     url = "https://releases.delta.dev/releases/stable/${version}/delta-linux-x86_64.tar.gz";
-    hash = "sha256-0Vy54nO06SgNnv8M50l8hak19F7RYFS/GDznBcpBEvU=";
+    hash = "sha256-6ZlYqCGag2l9NqM5IBF5vaoMV0Oj9fUJQvTWYEmVhkc=";
   };
 in
   stdenv.mkDerivation {
