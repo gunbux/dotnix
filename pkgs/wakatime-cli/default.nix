@@ -6,15 +6,15 @@
   stdenvNoCC,
   fetchzip,
 }: let
-  version = "2.28.4";
+  version = "2.28.5";
   assets = {
     x86_64-linux = {
       arch = "linux-amd64";
-      hash = "sha256-kWcUERKEtz5x3EsT0OIUSb9t91CFpt3e/c5ftNjng60=";
+      hash = "sha256-g+R5g2x0HI6W0ENIPJYAmBXaZGSU/bx+oMYf8daK62g=";
     };
     aarch64-darwin = {
       arch = "darwin-arm64";
-      hash = "sha256-+ISg0GWaSZ+qvSZrW2dinJyybfNUpCDqhU1HxxXNikk=";
+      hash = "sha256-4aw0+st9po+5DSOdqGwlSE4EsRQ3h9rYqbUHY+fhwgk=";
     };
   };
   asset = assets.${stdenvNoCC.hostPlatform.system} or (throw "wakatime-cli: no release binary for ${stdenvNoCC.hostPlatform.system}");
