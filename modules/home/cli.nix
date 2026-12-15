@@ -114,8 +114,10 @@ in {
         export CLAUDE_CODE_OAUTH_TOKEN=$(cat "/run/secrets/claude_code_oauth_token")
       fi
 
-      # Skip tmux inside Rex (it keeps sessions itself) and T3 Code panes.
-      if [[ -z "$TMUX" && -z "$REX_BLOCK" && "$TERM_PROGRAM" != t3code && -t 0 && -t 1 ]]; then tmux; fi
+      # Skip tmux inside Rex (it keeps sessions itself), T3 Code panes, and Capy
+      # terminals: Capy replays its output buffer on tab switch, so the terminal
+      # answers tmux's old queries again and the replies land in the shell.
+      if [[ -z "$TMUX" && -z "$REX_BLOCK" && "$TERM_PROGRAM" != t3code && "$TERM_PROGRAM" != capy && -t 0 && -t 1 ]]; then tmux; fi
 
       # cd into the repo/worktree lazygit was in when it quit
       lg() {
