@@ -18,10 +18,10 @@
   # greptilia requires an exact bun version; nixpkgs lags behind.
   # Bump alongside greptilia's onboarding requirement.
   bun-greptile = pkgs.bun.overrideAttrs (old: {
-    version = "1.4.3";
+    version = "1.4.4";
     src = pkgs.fetchurl {
-      url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.3/bun-darwin-aarch64.zip";
-      hash = "sha256-gK/UwGm0am+o8+xSC+vHUKeEPkqNW5WD0prUNsAKNAM=";
+      url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.4/bun-darwin-aarch64.zip";
+      hash = "sha256-wkDX8My5DCY6hJ/NsJt+5iYw2SE0jtaq/ahrnVd7xRA=";
     };
   });
 
