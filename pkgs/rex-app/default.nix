@@ -13,12 +13,12 @@
 # ~/Library/Application Support/com.superlogical.rex, outside the store.
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "rex-app";
-  version = "1.0.0";
-  build = "2275";
+  version = "1.0.1";
+  build = "2429";
 
   src = fetchurl {
     url = "https://dl.superlogical.com/public/rex-app/stable/Rex-${finalAttrs.version}-${finalAttrs.build}.dmg";
-    hash = "sha256-bDkZ7sG1zKglqY/LvMSTadlmOuCRzz7IHbShTUCkbb0=";
+    hash = "sha256-5WWGNllGURn83C4hlQsKJSRF2Il62rI+CQrVJ9HIDKM=";
   };
 
   # The DMG is LZMA-compressed (ULMO), which undmg can't read.
