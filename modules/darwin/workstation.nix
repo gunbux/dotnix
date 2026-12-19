@@ -34,6 +34,7 @@
     # Editors / Terminals
     "antigravity" # Google Antigravity agent manager
     "antigravity-ide" # Google Antigravity IDE
+    "antigravity-cli" # Google Antigravity CLI (agy)
     "cursor"
     "devin-desktop" # Devin Desktop IDE; CLI comes from ai.nix
     "ghostty"
