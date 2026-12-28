@@ -153,6 +153,12 @@
         };
         ## PostHog CLI (not in nixpkgs)
         posthog-cli = prev.callPackage ./pkgs/posthog-cli/default.nix {};
+        ## nixpkgs commitizen 4.19.4 pins deprecated<2 against deprecated 3, and two snapshot
+        ## tests miss their files under the newer pytest-regressions. Drop once nixpkgs fixes it.
+        commitizen = prev.commitizen.overridePythonAttrs (old: {
+          pythonRelaxDeps = (old.pythonRelaxDeps or []) ++ ["deprecated"];
+          disabledTests = (old.disabledTests or []) ++ ["test_breaking_change_content_v1_beta"];
+        });
         ## Reads T3 Code agent activity for the Noctalia t3-activity plugin
         t3-activity = prev.callPackage ./pkgs/t3-activity/default.nix {};
         ## Lets the T3 Ask Garmin watch app answer T3 Code questions

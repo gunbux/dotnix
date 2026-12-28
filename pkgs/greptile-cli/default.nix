@@ -9,11 +9,11 @@
 # registry tarball as-is.
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "greptile-cli";
-  version = "4.0.0";
+  version = "4.1.0";
 
   src = fetchurl {
     url = "https://registry.npmjs.org/greptile/-/greptile-${finalAttrs.version}.tgz";
-    hash = "sha256-BGHrfKSUUdMi7rdq8G5/+QWzXEFxazcae38rd6iCqG8=";
+    hash = "sha256-NdVgVceYZ5/zH9Q2RZyBQCXxEtmJMjqq8fqdA9ponfY=";
   };
 
   nativeBuildInputs = [makeBinaryWrapper];

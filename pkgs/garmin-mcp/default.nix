@@ -41,14 +41,14 @@
 in
   python3Packages.buildPythonApplication {
     pname = "garmin-mcp";
-    version = "0.1.0-unstable-2026-12-08";
+    version = "0.1.0-unstable-2026-12-25";
     pyproject = true;
 
     src = fetchFromGitHub {
       owner = "Taxuspt";
       repo = "garmin_mcp";
-      rev = "8358db9d56a519317652468096f88cf0877d0988";
-      hash = "sha256-HJVTSn8IwFC+uScPr6lRewwt/avx5IaO54hDkD4fvDg=";
+      rev = "2143a4fc2a72cc3185fe6935ca96c7d37fc30298";
+      hash = "sha256-kq6NtQ1Z5vIru3kwkNQJykiTc/kMxIpfRxmYU4sEW9w=";
     };
 
     build-system = [python3Packages.hatchling];
