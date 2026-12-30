@@ -1,0 +1,4 @@
+interface:
+  display_name: "360° Ski Edit"
+  short_description: "Cut a full descent and individual ski or snowboard films"
+  default_prompt: "Use $ski-edit to turn this 360° footage into a full descent with a minimap and a film for each rider."
