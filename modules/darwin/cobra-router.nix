@@ -22,8 +22,10 @@
 # X-Router-Key, and Claude Code and Codex fail with 401 Unauthorized. That
 # happened on 2026-12-30 (kelvin-test's router won the port). Activation now
 # stops, disables and removes the router daemons of every other account, so
-# only the primary user's router can bind. MDM re-creates them on reinstall;
-# the next switch removes them again.
+# only the primary user's router can bind. MDM (Iru) reinstalls the package
+# about every 15 minutes and re-creates them; this only helps until then and
+# at the next switch. Durable fix: no second local account, or a per-account
+# port from Greptile.
 #
 # The router's MDM-managed Claude Code and Codex hooks
 # ('/Library/Application Support/Greptile Cobra Router/model-hook') switch
@@ -54,9 +56,15 @@ in {
     else
       echo "warning: $plist is missing; MDM has not installed the Cobra router" >&2
     fi
+  '';
+
+  # Runs before Home Manager, whose activation can abort (App Management
+  # permission check), so this cleanup is never skipped.
+  system.activationScripts.preActivation.text = ''
+    mine="/Library/LaunchDaemons/com.greptile.cobra-router.$(/usr/bin/id -u ${user}).plist"
     for other in /Library/LaunchDaemons/com.greptile.cobra-router.*.plist; do
       [ -e "$other" ] || continue
-      [ "$other" = "$plist" ] && continue
+      [ "$other" = "$mine" ] && continue
       olabel="$(/usr/bin/basename "$other" .plist)"
       echo "removing other account's Cobra router $olabel (shares port 26272)" >&2
       /bin/launchctl bootout "system/$olabel" 2>/dev/null || true
