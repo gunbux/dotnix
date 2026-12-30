@@ -19,7 +19,11 @@
 #
 # Every router listens on the same port. On a Mac with several accounts,
 # another account's router can hold the port and reject this user's
-# X-Router-Key, and Claude Code and Codex fail with 401 Unauthorized.
+# X-Router-Key, and Claude Code and Codex fail with 401 Unauthorized. That
+# happened on 2026-12-30 (kelvin-test's router won the port). Activation now
+# stops, disables and removes the router daemons of every other account, so
+# only the primary user's router can bind. MDM re-creates them on reinstall;
+# the next switch removes them again.
 #
 # The router's MDM-managed Claude Code and Codex hooks
 # ('/Library/Application Support/Greptile Cobra Router/model-hook') switch
@@ -50,5 +54,14 @@ in {
     else
       echo "warning: $plist is missing; MDM has not installed the Cobra router" >&2
     fi
+    for other in /Library/LaunchDaemons/com.greptile.cobra-router.*.plist; do
+      [ -e "$other" ] || continue
+      [ "$other" = "$plist" ] && continue
+      olabel="$(/usr/bin/basename "$other" .plist)"
+      echo "removing other account's Cobra router $olabel (shares port 26272)" >&2
+      /bin/launchctl bootout "system/$olabel" 2>/dev/null || true
+      /bin/launchctl disable "system/$olabel" 2>/dev/null || true
+      /bin/rm -f "$other"
+    done
   '';
 }
